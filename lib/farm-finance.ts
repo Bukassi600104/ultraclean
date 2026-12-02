@@ -19,7 +19,21 @@ export async function getFarmFinance(scope: { date: string; from?: string; to?: 
    if (error) throw error; rows.push(...((data ?? []) as unknown as FinancialRow[])); if (!data || data.length < 500) return rows;
   }
  }
- const [transfers, expenses, feed, sales, purchases,receipts,refunds,credits] = await Promise.all([all("farm_fund_transfers"), all("farm_expenses"), all("farm_feed_purchases"), all("farm_sales"),all("farm_purchase_payments"),all("farm_customer_receipts"),all("farm_customer_refunds"),all("farm_credit_notes")]);
+ // Money the Procurement Manager spent from his wallet is a farm expense too. It is paid from
+ // money Bimbo sent, which is already counted as farm funding. Shown only in whole-farm views.
+ async function procurementSpends(): Promise<FinancialRow[]> {
+  if(manager&&manager.mode!=="admin_all"&&manager.periodId)return [];
+  const rows: FinancialRow[] = [], maxDate = (scope.to ?? scope.date) > scope.date ? scope.to! : scope.date;
+  for (let offset = 0; ; offset += 500) {
+   const { data, error } = await supabase!.from("staff_wallet_spends").select("spend_date,amount::text").lte("spend_date", maxDate).order("id").range(offset, offset + 499);
+   // Before the wallet tables exist (code released ahead of the database), there is nothing to add.
+   if (error) { if (["42P01","PGRST205"].includes(String(error.code))) return rows; throw error; }
+   rows.push(...((data ?? []) as unknown as {spend_date:string;amount:string}[]).map(r=>({date:r.spend_date,amount:r.amount,category:"Procurement Manager",expense_source:null})));
+   if (!data || data.length < 500) return rows;
+  }
+ }
+ const [transfers, farmExpenses, feed, sales, purchases,receipts,refunds,credits,procurement] = await Promise.all([all("farm_fund_transfers"), all("farm_expenses"), all("farm_feed_purchases"), all("farm_sales"),all("farm_purchase_payments"),all("farm_customer_receipts"),all("farm_customer_refunds"),all("farm_credit_notes"),procurementSpends()]);
+ const expenses=[...farmExpenses,...procurement];
  const result=calculateFarmFinance({ transfers, expenses, feed, sales, purchases,receipts,refunds,credits }, scope);
  if(manager?.mode!=="personal")return result;
  return applyPersonalFarmCash(result,await getCashSummary(manager,{from:scope.date,to:scope.date}));

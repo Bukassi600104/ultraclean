@@ -6,6 +6,7 @@ import { farmDateToday } from '@/lib/farm-products';
 import { formatExactCurrency, sumMoney } from '@/lib/money';
 import { displayConversion } from '@/lib/farm-summary';
 import { FarmOverviewPanels, overviewDate } from '@/components/manager/FarmOverviewPanels';
+import { FarmMoneyTiles } from '@/components/wallet/FarmWalletLine';
 import { BusinessFinancialCharts } from '../BusinessFinancialCharts';
 import { useFarmRecordRefresh } from '@/hooks/useFarmRecordRefresh';
 
@@ -83,6 +84,7 @@ export function FarmControl({compact=false,range,name}:{compact?:boolean;range?:
         <Link className={button} href={'/dashboard/farm/control?'+query}>Open farm reports and controls</Link>
       </>:<>
         <FarmOverviewPanels data={data.overview} alerts={data.alerts} link={reportLink}/>
+        <FarmMoneyTiles/>
         <section className={card}><h3 className="text-lg font-bold">Farm finances</h3><dl className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">{[['Paid operating expenses',money(finance.total_expenses)],['Recorded operating result',money(finance.operational_net)],['Tracked money held',money(funds)]].map(([label,value])=><div key={label}><dt className="text-sm text-slate-600">{label}</dt><dd className="break-words text-xl font-bold tabular-nums">{value}</dd></div>)}</dl>
           <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
             <Link href={reportLink('/dashboard/funds?action=transfer')} className={buttonLayout + ' border-emerald-800 bg-emerald-800 text-white hover:bg-emerald-900 active:bg-emerald-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800'}>

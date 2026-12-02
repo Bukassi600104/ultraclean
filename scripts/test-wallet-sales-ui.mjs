@@ -11,9 +11,9 @@ const {build}=await import(pathToFileURL(path.join(tmpdir(),'primefield-v2-test-
 const manager='40000000-0000-4000-8000-000000000001',pm='40000000-0000-4000-8000-000000000002';
 const app=`import React from 'react';import {createRoot} from 'react-dom/client';
 import {StaffWalletPanel} from './components/wallet/StaffWalletPanel';import {CeoWallet} from './components/wallet/CeoWallet';
-import {ManagerSalesCash} from './components/wallet/SalesMoney';import {CloseOutList} from './components/wallet/CeoSalesMoney';
+import {ManagerSalesCash} from './components/wallet/SalesMoney';import {FarmMoneyCard} from './components/wallet/FarmMoneyCard';import {FarmMoneyTiles} from './components/wallet/FarmWalletLine';import {CloseOutList} from './components/wallet/CeoSalesMoney';
 const view=new URLSearchParams(location.search).get('view');
-createRoot(document.getElementById('root')).render(view==='manager'?<StaffWalletPanel role="manager"/>:view==='pm'?<StaffWalletPanel role="procurement_manager"/>:view==='ceo'?<CeoWallet/>:view==='sales'?<ManagerSalesCash/>:<CloseOutList/>);`;
+createRoot(document.getElementById('root')).render(view==='manager'?<StaffWalletPanel role="manager"/>:view==='pm'?<StaffWalletPanel role="procurement_manager"/>:view==='ceo'?<CeoWallet/>:view==='sales'?<ManagerSalesCash/>:view==='card'?<FarmMoneyCard/>:view==='tiles'?<FarmMoneyTiles/>:<CloseOutList/>);`;
 const bundle=await build({stdin:{contents:app,resolveDir:process.cwd(),loader:'tsx'},bundle:true,write:false,platform:'browser',format:'iife',jsx:'automatic',alias:{'@':process.cwd()},define:{'process.env.NODE_ENV':'"development"'},
  plugins:[{name:'mocks',setup(b){b.onResolve({filter:/^next\/link$/},()=>({path:'link',namespace:'mock'}));b.onLoad({filter:/.*/,namespace:'mock'},()=>({contents:'import React from "react";export default function Link(p){return React.createElement("a",p,p.children)}',loader:'js',resolveDir:process.cwd()}));}}]});
 
@@ -97,6 +97,19 @@ try{
   await page.getByRole('button',{name:'Record as paid into the bank'}).click();await page.getByRole('button',{name:'Save'}).click();await page.getByText('Recorded: paid into the bank.').waitFor();
   assert.equal(state.writes.at(-1).payload.source_account_id,'h1');ok();
   const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth);assert.equal(overflow,false,'No sideways scrolling');ok();
+  assert.deepEqual(page.errors,[]);await page.close();
+
+  // CEO Dashboard card and admin farm overview tiles: where farm money is.
+  reset();page=await open('card','admin',width);
+  await page.getByRole('heading',{name:'Farm money'}).waitFor();await page.getByText('Money in farm wallets').waitFor();
+  await expect(page.getByText('Sales money not in the bank').locator('xpath=..')).toContainText('₦211,100');
+  await expect(page.getByText('Old items to close out').locator('xpath=..')).not.toContainText(/0/);
+  assert.equal(await page.getByRole('link',{name:/Close out/}).getAttribute('href'),'/dashboard/wallet/close-out');ok();
+  assert.deepEqual(page.errors,[]);await page.close();
+  page=await open('tiles','admin',width);
+  await page.getByText('Sales money in the bank').waitFor();
+  await expect(page.getByText('Sales money not in the bank').locator('xpath=..')).toContainText('₦211,100');
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth),false);ok();
   assert.deepEqual(page.errors,[]);await page.close();
  }
  console.log(`PASS ${checks} wallet and sales money screen checks at 375px and 1440px: setup, empty wallet greyed out, request with safe retry, Bimbo sends a request, mismatch warning, bank deposit with over-amount refusal, close-out actions`);

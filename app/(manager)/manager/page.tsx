@@ -12,6 +12,7 @@ import { farmDateToday } from '@/lib/farm-products';
 import type { FarmOverview } from '@/lib/farm-overview';
 import type { FarmAlert } from '@/lib/farm-summary';
 import { useFarmRecordRefresh } from '@/hooks/useFarmRecordRefresh';
+import { ManagerMoneyTiles } from '@/components/wallet/FarmWalletLine';
 
 const action='inline-flex min-h-11 items-center justify-center rounded-lg border border-[#bdcdbd] bg-white px-4 py-2 text-sm font-semibold text-[#24583f] hover:bg-[#f2f6f0]';
 const cash=(value:number)=>formatExactCurrency(value,'NGN').replace('NGN ','₦');
@@ -57,6 +58,7 @@ export default function ManagerHomePage() {
         <section className="rounded-xl border border-[#d5ded3] bg-white p-4"><div className="flex items-center justify-between gap-2"><h3 className="text-sm font-semibold text-[#455749]">Owner funds available</h3><button className="inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-[#edf2ea]" aria-label={visible?'Hide balance':'Show balance'} onClick={()=>setVisible(!visible)}>{visible?<EyeOff className="h-4 w-4"/>:<Eye className="h-4 w-4"/>}</button></div><p className="break-words text-2xl font-bold tabular-nums">{visible?cash(data.overview.funds):'••••••'}</p></section>
         <section className="rounded-xl border border-[#d5ded3] bg-white p-4"><h3 className="flex min-h-11 items-center text-sm font-semibold text-[#455749]">Expenses this week</h3><p className="break-words text-2xl font-bold tabular-nums">{cash(data.overview.expenses)}</p></section>
       </div>
+      <ManagerMoneyTiles/>
     </>:!error&&<p role="status">Loading your farm records…</p>}
     <nav aria-label="Farm shortcuts" className="grid grid-cols-1 gap-2 sm:grid-cols-3">{[
       ['sales','Record Today’s Sales'],['supplies','Farm Supplies'],['inventory','View Inventory'],['records','View Past Records'],['cash','Today’s Finances Summary'],['operational-requests','Operational Requests'],
