@@ -59,6 +59,8 @@ export default function ManagerLoginPage() {
     {
       if(profile&&['farm_vet','farm_accountant'].includes(profile.role)){
         router.push('/farm-support');
+      } else if (profile?.role === "procurement_manager") {
+        router.push("/procurement");
       } else if (profile?.role === "admin") {
         router.push("/sales");
       } else if (profile?.role === "manager") {

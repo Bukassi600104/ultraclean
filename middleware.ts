@@ -88,11 +88,21 @@ export async function middleware(request: NextRequest) {
       if (profile.role !== "admin") return loginPage();
       return redirectWithSession(new URL("/dashboard", request.url), supabaseResponse);
     }
-    const routes:Record<string,string>={admin:isFarmDomain?'/':'/dashboard',manager:isFarmDomain?'/':'https://farm.primefieldagric.com',property_manager:'/property',content_manager:'/content',farm_vet:'/farm-support',farm_accountant:'/farm-support'};
+    const routes:Record<string,string>={admin:isFarmDomain?'/':'/dashboard',manager:isFarmDomain?'/':'https://farm.primefieldagric.com',property_manager:'/property',content_manager:'/content',farm_vet:'/farm-support',farm_accountant:'/farm-support',procurement_manager:'/procurement'};
     const destination=routes[profile.role];
     if(!destination)return loginPage();
     const url=request.nextUrl.clone();url.pathname=destination.startsWith('https:')?'/':destination;url.search='';
     return NextResponse.redirect(destination.startsWith('https:')?destination:url);
+  }
+
+  if(pathname==='/procurement'||pathname.startsWith('/procurement/')){
+    const {supabaseResponse,user,supabase}=await updateSession(request);
+    const {data:profile}=user?await supabase.from('profiles').select('role, suspended').eq('id',user.id).single():{data:null};
+    if(!profile||profile.suspended||profile.role!=='procurement_manager'){
+      if(profile?.suspended)await supabase.auth.signOut();
+      const url=request.nextUrl.clone();url.pathname='/login';url.search='';return NextResponse.redirect(url);
+    }
+    return supabaseResponse;
   }
 
   if(pathname==='/farm-support'||pathname.startsWith('/farm-support/')){
@@ -128,6 +138,11 @@ export async function middleware(request: NextRequest) {
     if(profile&&!profile.suspended&&['farm_vet','farm_accountant'].includes(profile.role)){
       if(pathname.startsWith('/api/'))return supabaseResponse;
       const url=request.nextUrl.clone();url.pathname='/farm-support';url.search='';return NextResponse.redirect(url);
+    }
+    if(profile?.suspended&&profile.role==='procurement_manager'){await supabase.auth.signOut();const url=request.nextUrl.clone();url.pathname='/login';return NextResponse.redirect(url);}
+    if(profile&&!profile.suspended&&profile.role==='procurement_manager'){
+      if(pathname.startsWith('/api/'))return supabaseResponse;
+      const url=request.nextUrl.clone();url.pathname='/procurement';url.search='';return NextResponse.redirect(url);
     }
     if (!profile || (profile.role !== "manager" && profile.role !== "admin")) {
       if(pathname.startsWith('/api/'))return NextResponse.json({error:'Farm access could not be verified. Keep this entry for review.'},{status:403});

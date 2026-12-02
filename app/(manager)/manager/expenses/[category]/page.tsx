@@ -3,6 +3,7 @@ import {FarmBatchPicker} from '@/components/manager/FarmBatchPicker';
 import {useManagerFetch,useManagerPeriod} from "@/contexts/ManagerPeriodContext";
 import {useFarmFinancialSubmission} from "@/hooks/useFarmFinancialSubmission";
 import {CashPayerSelect} from "@/components/manager/CashPartySelect";
+import {FarmWalletLine,useMyFarmWallet} from "@/components/wallet/FarmWalletLine";
 import {multiplyMoney,moneyNumber} from "@/lib/money";
 
 import { formatCurrency } from "@/lib/utils";
@@ -125,6 +126,7 @@ export default function ExpenseCategoryPage() {
   const [dirty, setDirty] = useState(false);
   const scope=useManagerPeriod(),personal=scope?.mode==="personal",submission=useFarmFinancialSubmission<ExpenseDraft>("expense:"+categoryKey);
   const [payerChoice,setPayerChoice]=useState(""),[fundingNotice,setFundingNotice]=useState("");
+  const myWallet=useMyFarmWallet(),walletPays=personal&&!payerChoice&&!(categoryKey!=="feed"&&form.expense_source==="sales_cash"),walletEmpty=walletPays&&!!myWallet&&myWallet.balance<=0;
   useEffect(()=>{if(!submission.pending)return;const draft=submission.pending.draft;setForm(draft.form);setBatchId(draft.batchId||'');setFeedSource(draft.feedSource);setDelivery(draft.delivery);setDeliveryDate(draft.deliveryDate);setDeliveryId(draft.deliveryId);setIncluded(draft.included);setPayerChoice(draft.payer);requestId.current=submission.pending.id;},[submission.pending]);
 
 
@@ -244,7 +246,8 @@ export default function ExpenseCategoryPage() {
 
       {fundingNotice&&<p role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">{fundingNotice}</p>}
       {submission.error&&<p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-900">{submission.error}</p>}
-      {submission.pending&&<p className="rounded-xl bg-amber-50 p-4 text-sm">A saved expense is awaiting confirmation. Its original date and values are retained. Retry it before entering another expense here.</p>}
+      {submission.pending&&!submission.pending.refused&&<p className="rounded-xl bg-amber-50 p-4 text-sm">A saved expense is awaiting confirmation. Its original date and values are retained. Retry it before entering another expense here.</p>}
+      {submission.pending?.refused&&<div className="rounded-xl bg-amber-50 p-4 text-sm"><p>This expense was not recorded. You can try again after the problem above is fixed, or cancel it and enter something else.</p><button type="button" disabled={saving} className="mt-2 min-h-11 rounded-lg border border-amber-400 bg-white px-3 font-semibold" onClick={()=>{submission.discard();requestId.current=null;}}>Cancel this expense</button></div>}
       <fieldset disabled={saving||!!submission.pending} className="min-w-0">
       {/* Form */}
       <div className="bg-white rounded-2xl p-5 border border-gray-100 space-y-4">
@@ -442,6 +445,7 @@ export default function ExpenseCategoryPage() {
         </div> : <p className="text-sm text-gray-500">Feed purchases are paid from Owner funds.</p>}
         {categoryKey!=="feed"&&<FarmBatchPicker product="all" value={batchId} onChange={setBatchId}/>}
         {personal&&<CashPayerSelect business="farm" currency="NGN" bucket={categoryKey!=="feed"&&form.expense_source==="sales_cash"?"sales":"owner"} value={payerChoice} onChange={setPayerChoice} disabled={saving||!!submission.pending}/>}
+        <FarmWalletLine wallet={myWallet} applies={walletPays} amount={categoryKey==="feed"?Number(form.num_bags||0)*Number(form.cost_per_bag||0):Number(form.amount||0)}/>
         {/* Payment method */}
         <div>
           <label className="text-xs font-bold uppercase tracking-wider text-gray-500">Payment Method</label>
@@ -480,7 +484,7 @@ export default function ExpenseCategoryPage() {
       <div className="flex gap-2">
         <button
           onClick={handleSave}
-          disabled={saving}
+          disabled={saving||walletEmpty}
           className="flex-1 flex items-center justify-center gap-2 rounded-2xl py-4 font-bold text-sm transition-all active:scale-[0.98] disabled:opacity-60 text-white"
           style={{ backgroundColor: saving ? "#9ca3af" : config.color }}
         >

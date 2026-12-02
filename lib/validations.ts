@@ -198,15 +198,16 @@ export const changePasswordSchema = z.object({
 // ── Manager user management ──
 export const managerCreateSchema = z.object({
   starts_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(value=>{const date=new Date(value+"T12:00:00Z");return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===value;},"Choose a real work start date"),
-  role: z.enum(["manager", "property_manager", "content_manager", "farm_vet", "farm_accountant"]).default("manager"),
-  name: z.string().min(2, "Name must be at least 2 characters"),
+  role: z.enum(["manager", "property_manager", "content_manager", "farm_vet", "farm_accountant", "procurement_manager"]).default("manager"),
+  // The Procurement Manager login needs no personal name; it is shown as "Procurement Manager".
+  name: z.string().trim().max(100).default(""),
   email: z.string().email("Please enter a valid email"),
   password: z
     .string()
     .min(8, "Password must be at least 8 characters")
     .regex(/[A-Z]/, "Must contain at least one uppercase letter")
     .regex(/[0-9]/, "Must contain at least one number"),
-});
+}).refine(value => value.role === "procurement_manager" || value.name.length >= 2, { path: ["name"], message: "Name must be at least 2 characters" });
 
 export const managerResetPasswordSchema = z.object({
   password: z

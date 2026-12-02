@@ -72,6 +72,8 @@ export default function LoginPage() {
     {
       if(profile&&['farm_vet','farm_accountant'].includes(profile.role)){
         router.push('/farm-support');
+      } else if (profile?.role === "procurement_manager") {
+        router.push("/procurement");
       } else if (profile?.role === "manager") {
         window.location.href = "https://farm.primefieldagric.com";
       } else if (profile?.role === "property_manager") {

@@ -59,6 +59,6 @@ export async function requireProtectionDecision(operation: () => Promise<Protect
 /** This checks eligibility only. Endpoint must derive inputs from verified server identity and audit atomically. */
 export function canUnlockStaff(input: { actorRole: string; actorSuspended: boolean; targetRole: string; reauthenticatedAt: number; now: number }) {
   return input.actorRole === 'admin' && !input.actorSuspended &&
-    ['manager', 'property_manager', 'content_manager', 'farm_vet', 'farm_accountant'].includes(input.targetRole) &&
+    ['manager', 'property_manager', 'content_manager', 'farm_vet', 'farm_accountant', 'procurement_manager'].includes(input.targetRole) &&
     input.reauthenticatedAt > 0 && input.reauthenticatedAt <= input.now && input.now - input.reauthenticatedAt <= 5 * MINUTE;
 }

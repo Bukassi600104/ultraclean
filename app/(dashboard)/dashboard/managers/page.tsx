@@ -27,7 +27,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
-import { staffApps as managerApps, managedStaffRoles as managerRoles, type ManagedStaffRole as ManagerRole, isSupportRole } from "@/lib/manager-accounts";
+import { staffApps as managerApps, managedStaffRoles as managerRoles, type ManagedStaffRole as ManagerRole, isSupportRole, isProcurementRole } from "@/lib/manager-accounts";
 import { Plus, Trash2, KeyRound, UserCircle2, Loader2, Eye, EyeOff, Ban, UserCheck } from "lucide-react";
 
 interface Manager {
@@ -101,8 +101,8 @@ export default function ManagersPage() {
   async function handleAdd() {
     setAddError("");
     if(enabled!==true){setAddError("Account creation is briefly paused for the update. Existing accounts remain available.");return;}
-    if (!addName.trim() || !addEmail.trim()) {
-      setAddError("Name and email are required.");
+    if ((!isProcurementRole(addRole) && !addName.trim()) || !addEmail.trim()) {
+      setAddError(isProcurementRole(addRole) ? "Email is required." : "Name and email are required.");
       return;
     }
     if (addPassword.length < 8 || !/[A-Z]/.test(addPassword) || !/[0-9]/.test(addPassword)) {
@@ -133,7 +133,7 @@ export default function ManagersPage() {
         setAddError(data.error || "Failed to create manager.");
         return;
       }
-      toast.success(`Manager account created for ${addName.split(" ")[0]}`);
+      toast.success(isProcurementRole(addRole) && !addName.trim() ? "Procurement Manager account created" : `Manager account created for ${addName.split(" ")[0]}`);
       setShowAdd(false);
       setAddName("");
       setAddEmail("");
@@ -336,7 +336,7 @@ export default function ManagersPage() {
                     Added {formatDate(m.created_at)}
                   </p>
                 </div>
-                {enabled===true&&<Link href={isSupportRole(m.role)?'/dashboard/farm/support':`/dashboard/managers/${m.id}?business=${businessForRole(m.role)}`} className="inline-flex min-h-11 items-center rounded-lg border px-3 text-xs font-semibold">{isSupportRole(m.role)?'Assign limited access':'View records'}</Link>}
+                {enabled===true&&<Link href={isProcurementRole(m.role)?'/dashboard/wallet':isSupportRole(m.role)?'/dashboard/farm/support':`/dashboard/managers/${m.id}?business=${businessForRole(m.role)}`} className="inline-flex min-h-11 items-center rounded-lg border px-3 text-xs font-semibold">{isProcurementRole(m.role)?'Open wallet':isSupportRole(m.role)?'Assign limited access':'View records'}</Link>}
                 {m.access_removed && <Button variant="outline" className="min-h-11" onClick={() => {
                   setRestoreTarget(m); setRestoreReason(""); setRestoreConfirmed(false); setRestoreError("");
                 }}><UserCheck className="mr-1.5 h-4 w-4" />Restore access</Button>}
@@ -439,7 +439,8 @@ export default function ManagersPage() {
                 {addError}
               </div>
             )}
-            <div className="space-y-1.5">
+            {isProcurementRole(addRole)&&<p className="text-xs text-slate-600">This login is shown as “Procurement Manager”. It opens only the Procurement wallet. No name or start date is needed.</p>}
+            {!isProcurementRole(addRole)&&<div className="space-y-1.5">
               <Label htmlFor="m-name">Full Name</Label>
               <Input
                 id="m-name"
@@ -447,8 +448,8 @@ export default function ManagersPage() {
                 value={addName}
                 onChange={(e) => setAddName(e.target.value)}
               />
-            </div>
-            {!isSupportRole(addRole)&&<div className="space-y-1.5">
+            </div>}
+            {!isSupportRole(addRole)&&!isProcurementRole(addRole)&&<div className="space-y-1.5">
               <Label htmlFor="m-start">Work start date</Label>
               <Input id="m-start" type="date" required value={addStartsOn} onChange={e=>setAddStartsOn(e.target.value)}/>
               <p className="text-xs text-slate-600">Personal activity starts here. Existing business records stay with their original accounts.</p>

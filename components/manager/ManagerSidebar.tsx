@@ -39,6 +39,7 @@ const NAV_SECTIONS: NavSection[] = [
       { href: "/sales", label: "Sales", icon: TrendingUp },
       { href: "/credit", label: "Customers & payments", icon: Wallet },
       { href: "/expenses", label: "Expenses", icon: Receipt },
+      { href: "/wallet", label: "My wallet", icon: Wallet },
     ],
   },
   {

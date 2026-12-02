@@ -61,6 +61,7 @@ const PAGE_TITLES: Record<string, string> = {
   "/mortality": "Mortality",
   "/records": "Past Records",
   "/cash": "Cash Summary",
+  "/wallet": "My wallet",
 };
 
 // Layout

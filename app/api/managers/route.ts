@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/auth";
 import { managerCreateSchema } from "@/lib/validations";
-import { managedStaffRoles, isSupportRole } from "@/lib/manager-accounts";
+import { managedStaffRoles, isSupportRole, isProcurementRole } from "@/lib/manager-accounts";
 
 export const runtime = "nodejs";
 
@@ -87,7 +87,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: duplicate ? "This email already belongs to an account. Find it in Manage Accounts. For the same person, use Reactivate or Restore access; a different manager needs a separate account and email." : "Account creation failed. Please retry." }, { status: duplicate ? 409 : 500 });
   }
 
-  const { data: profile, error: profileError } = await supabase.rpc(isSupportRole(role)?"farm_support_account_provision":"manager_account_provision",{
+  const { data: profile, error: profileError } = isProcurementRole(role)
+    ? await supabase.rpc("procurement_account_provision",{p_actor:actor.id,p_id:authData.user.id,p_name:name})
+    : await supabase.rpc(isSupportRole(role)?"farm_support_account_provision":"manager_account_provision",{
     p_actor:actor.id,p_id:authData.user.id,p_role:role,p_name:name,...(isSupportRole(role)?{}:{p_starts_on:starts_on}),
   });
 

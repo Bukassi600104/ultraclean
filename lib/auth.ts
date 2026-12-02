@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 
-export type UserRole = "admin" | "manager" | "property_manager" | "content_manager" | "farm_vet" | "farm_accountant";
+export type UserRole = "admin" | "manager" | "property_manager" | "content_manager" | "farm_vet" | "farm_accountant" | "procurement_manager";
 
 export interface Profile {
   id: string;

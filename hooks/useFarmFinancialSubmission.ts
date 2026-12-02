@@ -2,7 +2,8 @@
 import {useEffect,useRef,useState} from "react";
 import {useManagerFetch,useManagerStorageKey,useQueueIdentity} from "@/contexts/ManagerPeriodContext";
 import {isPendingFunding} from "@/lib/operations-cash-validation";
-type Saved<T>={id:string;actorId:string;periodId:string;url:string;body:unknown;draft:T};
+// refused: the server clearly said no (for example, not enough in the wallet), so nothing was recorded.
+type Saved<T>={id:string;actorId:string;periodId:string;url:string;body:unknown;draft:T;refused?:boolean};
 const paths=["/api/farm/sales","/api/farm/expenses","/api/farm/feed-purchases"];
 export function useFarmFinancialSubmission<T=Record<string,string>>(namespace:string){
  const identity=useQueueIdentity(),sendRequest=useManagerFetch(),key=useManagerStorageKey(identity?.business==="farm"?`farm-financial:${identity.actorId}:${namespace}`:null);
@@ -28,9 +29,12 @@ export function useFarmFinancialSubmission<T=Record<string,string>>(namespace:st
    if(response.ok){
     if(response.status===202){if(!isPendingFunding(result))throw Error("The funding-review response was incomplete. Keep and retry this saved entry.");localStorage.setItem(`${ownedKey}:funding-review:${saved.id}`,JSON.stringify({...saved,outcome:result}));}
     localStorage.removeItem(ownedKey);savedRef.current=null;setPending(null);window.dispatchEvent(new Event("operations-cash-updated"));
-   }else {if(response.status===400){localStorage.setItem(`${ownedKey}:rejected:${saved.id}`,JSON.stringify({...saved,outcome:result}));localStorage.removeItem(ownedKey);savedRef.current=null;setPending(null);}setError(result.error||"The saved entry could not be confirmed. Keep its original date and retry it.");}
+   }else {if(response.status===409){const refused={...saved,refused:true};try{localStorage.setItem(ownedKey,JSON.stringify(refused));}catch{}savedRef.current=refused;setPending(refused);}
+    if(response.status===400){localStorage.setItem(`${ownedKey}:rejected:${saved.id}`,JSON.stringify({...saved,outcome:result}));localStorage.removeItem(ownedKey);savedRef.current=null;setPending(null);}setError(result.error||"The saved entry could not be confirmed. Keep its original date and retry it.");}
    return response;
   }catch(e){if(alive.current&&currentKey.current===ownedKey&&(e as Error).name!=="AbortError")setError((e as Error).message);throw e;}finally{busy.current=false;}
  }
- return {pending,error,send};
+ /** Drops an entry the server clearly refused, so the page is free again. Never used for an unconfirmed entry. */
+ function discard(){if(!key||!savedRef.current?.refused||busy.current)return;try{localStorage.removeItem(key);}catch{}savedRef.current=null;setPending(null);setError("");}
+ return {pending,error,send,discard};
 }

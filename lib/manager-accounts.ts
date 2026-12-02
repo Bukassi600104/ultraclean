@@ -10,8 +10,10 @@ export function isManagerRole(role: string): role is ManagerRole {
 }
 export const supportRoles=['farm_vet','farm_accountant'] as const;
 export type SupportRole=typeof supportRoles[number];
-export const managedStaffRoles=[...managerRoles,...supportRoles] as const;
+export const procurementRole='procurement_manager' as const;
+export const managedStaffRoles=[...managerRoles,...supportRoles,procurementRole] as const;
 export type ManagedStaffRole=typeof managedStaffRoles[number];
-export const staffApps={...managerApps,farm_vet:{label:'Farm vet · assigned health only',login:'https://farm.primefieldagric.com/login'},farm_accountant:{label:'Farm accountant · assigned reports only',login:'https://farm.primefieldagric.com/login'}};
+export const staffApps={...managerApps,farm_vet:{label:'Farm vet · assigned health only',login:'https://farm.primefieldagric.com/login'},farm_accountant:{label:'Farm accountant · assigned reports only',login:'https://farm.primefieldagric.com/login'},procurement_manager:{label:'Procurement Manager · wallet only',login:'https://farm.primefieldagric.com/login'}};
 export function isSupportRole(role:string):role is SupportRole{return (supportRoles as readonly string[]).includes(role);}
-export function isManagedStaffRole(role:string):role is ManagedStaffRole{return isManagerRole(role)||isSupportRole(role);}
+export function isProcurementRole(role:string):role is typeof procurementRole{return role===procurementRole;}
+export function isManagedStaffRole(role:string):role is ManagedStaffRole{return isManagerRole(role)||isSupportRole(role)||isProcurementRole(role);}
