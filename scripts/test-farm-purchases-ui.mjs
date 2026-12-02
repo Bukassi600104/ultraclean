@@ -177,7 +177,7 @@ try{
  // Lose the first acknowledgement after the isolated server has applied it.
  // Reopening an expense form resumes the app's own saved queue.
  missingAcknowledgement=null;
- await page.getByRole('button',{name:'Report emergency expense',exact:true}).click();
+ await openReport(stale);
  await page.waitForFunction(requestId=>Object.keys(localStorage).some(k=>k.startsWith('farm_confirmed_')&&k.endsWith(requestId)),posted.request_id);
  const repeated=posts.filter(p=>p.id===named.id&&p.payload.decision==='post');
  assert.ok(repeated.length>=2,'The lost acknowledgement must exercise a real retry');
@@ -246,6 +246,9 @@ try{
  await dialog.getByRole('button',{name:'Assign Sales and Procurement',exact:true}).click();
  await expect(handover).toContainText('Buyer: Assigned buyer');
  assert.deepEqual(posts.at(-1).payload,{period_id:buyerPeriod,previous_id:null});assert.equal(posts.at(-1).id,taskId);
+ // Bimbo's view is read-only: the buyer records the purchase.
+ await expect(handover.getByRole('button',{name:'Record purchase',exact:true})).toHaveCount(0);
+ await page.goto(originalUrl+'/?buyer');
  await handover.getByRole('button',{name:'Record purchase',exact:true}).click();
  await expect(dialog.getByLabel('Actual supplier')).toHaveValue('Pond supplier');
  await expect(dialog.getByLabel(/Actual price per unit/)).toHaveAccessibleName(/Supervisors fish feed.*3 bags/);
