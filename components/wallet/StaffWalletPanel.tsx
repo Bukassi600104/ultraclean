@@ -42,7 +42,8 @@ export function useWalletData(query = "", enabled = true) {
       const response = await fetch("/api/wallet" + query, { cache: "no-store" });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw Error(body.error || "The wallet could not be loaded.");
-      setData(body); setLoadError("");
+      if (!Array.isArray(body?.wallets) || !Array.isArray(body?.entries) || !Array.isArray(body?.requests)) throw Error("The wallet could not be loaded. Please try again.");
+      setData({ handover_gaps: [], managers: [], staff: [], ...body }); setLoadError("");
     } catch (e) { setLoadError(e instanceof Error ? e.message : "The wallet could not be loaded."); }
   }, [query]);
   useEffect(() => {

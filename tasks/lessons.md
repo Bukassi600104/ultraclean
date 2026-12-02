@@ -87,3 +87,7 @@ This file is updated after corrections or non-obvious decisions to prevent repea
 - Resolve mortality reversals before applying report dates or a page limit. The farm_mortality_report_corrections migration flags reversed entries in authorized reads without writing ledger rows. For paid sales, recheck the effective payment date even if credit temporarily hides the supervisor choice. Replay the original saved submission when its response was lost.
 
 - For a premium public-site refresh, change the composition as well as the colours and typography. Pair motion with a useful interaction, load secondary imagery on demand, and verify reduced motion before sharing the preview.
+
+## 2026-12-02 Wallets are farm-only
+- Correction from the user: wallets are only for the farm (farm managers and the Procurement Manager, who sits under the farm). Do not add wallets to property or content. Confirm which businesses a money feature covers before building for every app.
+- When patching `business_cash_write`, never change `p_payload` before the original writer runs: the inner writer re-checks the retry fingerprint and fails with "This retry belongs to a different period or entry". Add the wallet payer only in the `business_cash_effect` call.

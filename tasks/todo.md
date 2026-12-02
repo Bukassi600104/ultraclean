@@ -482,3 +482,13 @@ The care register uses new append-only storage. Isolated SQL tests preserved the
 - [ ] Complete isolated build and cross-role regression checks, then verify the deployed release with GET-only probes.
 
 The baseline is `63da08cab4d90468b4d8297c5202863f5d18a3a9`. The release uses a new read-only database function. Existing records receive no backfill, deletion or correction. If rollback is needed, promote the previous Vercel deployment and revert the release commit on main. The additive function can remain unused.
+
+## 2026-12-02 Bimbo feedback: six phases (local branch `claude/bimbo-feedback-dec2`, not pushed)
+
+- [x] Phase 1: unlock Daily Reports and Requests (auto-retry plus "Cancel it and continue"), request next steps, Expenses tile, Back returns to the previous page.
+- [x] Phase 2 (database): farm-only wallets for farm managers and the Procurement Manager (`20261202120000_staff_wallets.sql`). Property and content have no wallet (user correction, 2 Dec). 63 isolated checks; all existing cash suites pass.
+- [x] Phase 2 (screens): My wallet (farm app), Procurement app `/procurement`, Bimbo's Wallet and Daily statement, PM login in Manage Accounts, wallet line on the expense form, cancel for a refused expense.
+- [ ] Phase 2 follow-up: count Procurement Manager spends in Farm expense totals (with Phase 4 overviews).
+- [ ] Phase 3: sales recorded to the bank, daily statement, close-out list (₦372,200 stuck expenses, Emmanuel's ₦24,100, duplicate CEO sales wallet).
+- [ ] Phase 4: overviews. Phase 5: stock total, deaths, feed types. Phase 6: purchases view-only, simpler titles.
+- [ ] Full check: all tests, build, balances. No push, deploy or live migration without release approval.

@@ -10,7 +10,7 @@ export function useMyFarmWallet() {
   const { profile } = useAuth();
   const own = profile?.role === "manager";
   const { data } = useWalletData("", own);
-  const wallet = own ? data?.wallets.find(w => w.owner_id === profile?.id && w.onboarded) : undefined;
+  const wallet = own ? data?.wallets?.find(w => w.owner_id === profile?.id && w.onboarded) : undefined;
   return wallet ? { balance: Number(wallet.balance), wallet } : null;
 }
 
