@@ -6,7 +6,8 @@ import { useEffect, useState } from "react";
 import {isTechnicalMessage,displayRecordValue,displayRoleMessage} from "@/lib/record-display";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
-import {operationalBackLink,farmPerformanceBackLink} from "@/lib/dashboard-navigation";
+import {operationalBackLink,farmPerformanceBackLink,farmManagerPrefix} from "@/lib/dashboard-navigation";
+import {NavigationTrail,useSmartBack} from "@/hooks/useSmartBack";
 import {confirmUnsavedNavigation} from "@/lib/confirm-navigation";
 import { useOfflineSync } from "@/hooks/useOfflineSync";
 import { OfflineBanner } from "@/components/manager/OfflineBanner";
@@ -77,11 +78,11 @@ function ManagerShell({
   const pageTitle = PAGE_TITLES[normalised] ?? "Farm Portal";
   const [performanceBack,setPerformanceBack]=useState<ReturnType<typeof farmPerformanceBackLink>>(null);
   useEffect(()=>{setPerformanceBack(farmPerformanceBackLink(pathname,window.location.search));},[pathname]);
-  const back=performanceBack||operationalBackLink(pathname,"manager");
+  const back=useSmartBack(performanceBack||operationalBackLink(pathname,"manager"),farmManagerPrefix(pathname));
 
   return (
     <div onClickCapture={confirmUnsavedNavigation} className="flex min-h-screen" style={{ backgroundColor: "#f4fbf8" }}>
-      <PrepareFarmOfflineWorkspace/>
+      <PrepareFarmOfflineWorkspace/><NavigationTrail/>
       {/* Sidebar */}
       <ManagerSidebar
         isOpen={sidebarOpen}
@@ -110,7 +111,7 @@ function ManagerShell({
             <Menu className="h-5 w-5" />
           </button>
 
-          <div className="min-w-0 flex-1">{back&&<Link href={back.href} className="inline-flex min-h-11 items-center gap-1 text-xs font-semibold text-emerald-800"><ArrowLeft aria-hidden="true" className="h-4 w-4"/>{back.label}</Link>}<h1
+          <div className="min-w-0 flex-1">{back&&<Link href={back.href} onClick={back.onClick} className="inline-flex min-h-11 items-center gap-1 text-xs font-semibold text-emerald-800"><ArrowLeft aria-hidden="true" className="h-4 w-4"/>{back.label}</Link>}<h1
             className="font-bold text-base truncate"
             style={{ color: "#161d1b" }}
           >

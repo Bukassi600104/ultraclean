@@ -41,6 +41,7 @@ export function FarmOverviewPanels({data, alerts, link, supervisor=false}: {
     {label:'Feed in store', value:counted.length?count(counted.reduce((n,f)=>n+Number(f.amount),0)):missing?'Count needed':data.feedTypesComplete?'No feed recorded':'Unavailable', note:counted.length?(missing?'Bags counted · '+missing+(missing===1?' type needs':' types need')+' a count':'Unopened bags'):'Unopened bags', href:'#feed-quantities'},
     {label:data.to===data.today?'Mortality today':'Mortality on '+overviewDate(data.to), value:data.deathsOnEndDate==null?'Unavailable':count(data.deathsOnEndDate), note:'Recorded deaths on this day · Nigeria time', href:mortalityLink(data.to, data.to)},
     {label:'Sales', value:money(data.sales), note:money(data.collected)+' received', href:link('sales')},
+    {label:'Expenses', value:money(data.expenses), note:'Money spent in this period', href:link('expenses')},
     {label:'Customer debt', value:money(data.debt), note:'Outstanding on '+overviewDate(data.to), href:link('credit')},
     {label:'Requests / purchases', value:count(data.requestCount+data.purchaseCount), note:data.requestCount+' requests · '+data.purchaseCount+' purchases awaiting a decision'+(data.purchaseCount?' · '+money(data.purchaseAmount):''), href:decisions.length===1?link(decisions[0].href):decisions.length?'#overview-attention':link('operational-requests')},
   ];
@@ -53,7 +54,7 @@ export function FarmOverviewPanels({data, alerts, link, supervisor=false}: {
     <span className="text-sm font-semibold text-emerald-900">{a.action}</span>
   </Link>;
   return <section className="min-w-0 space-y-4 text-[#203328]" aria-label="Farm at a glance">
-    <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-[#cfdacd] bg-[#d9e2d8] sm:grid-cols-3 xl:grid-cols-6">
+    <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-[#cfdacd] bg-[#d9e2d8] sm:grid-cols-4 xl:grid-cols-7">
       {tiles.map(t=><a key={t.label} href={t.href} onClick={t.href==='#overview-attention'?()=>setRequestsOnly(true):undefined} className="min-w-0 bg-white px-3.5 py-4 hover:bg-[#f4f8f2] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-700">
         <span className="block text-sm font-semibold text-[#526355]">{t.label}</span>
         <strong className="my-1.5 block break-words text-2xl font-bold leading-tight tracking-tight tabular-nums [overflow-wrap:anywhere]">{t.value}</strong>

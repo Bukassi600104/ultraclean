@@ -29,6 +29,6 @@ try {
   const q=new URLSearchParams({path:'/dashboard/farm/today',return_to:'/dashboard/farm/performance',from:'2026-10-01',to:'2026-11-10',period_id:'period',site_id:'site',batch_id:'batch'});
   await page.goto(origin+'/?'+q);const back=page.getByRole('link',{name:'Back to Batch Performance',exact:true});await back.waitFor();const target=new URL(await back.getAttribute('href'),origin);assert.equal(target.pathname,'/dashboard/farm/performance');for(const key of ['from','to','period_id','site_id','batch_id'])assert.equal(target.searchParams.get(key),q.get(key));assert.equal(await page.getByRole('link',{name:/^Back to/}).count(),1);checks++;
  }
- await page.goto(origin+'/?path=/dashboard/farm/today&return_to=https://evil.invalid');await page.getByRole('link',{name:'Back to Farm control centre',exact:true}).waitFor();checks++;
+ await page.goto(origin+'/?path=/dashboard/farm/today&return_to=https://evil.invalid');await page.getByRole('link',{name:'Back to Farm',exact:true}).waitFor();checks++;
  assert.deepEqual(faults,[]);console.log(`PASS ${checks} real header/browser route checks across 390/768/1440; screenshots ${artifacts}`);
 }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}

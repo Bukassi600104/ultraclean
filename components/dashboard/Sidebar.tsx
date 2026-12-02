@@ -36,31 +36,38 @@ import {
   Building2,
   Radio,
   ClipboardList,
+  Wallet,
 } from "lucide-react";
 
-// â”€â”€ Navigation structure â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// Navigation structure
 
+// Farm sub-pages show under Farm while a farm page is open.
 const NAV_SECTIONS = [
   {
     label: "Overview",
     items: [
       { href: "/dashboard", label: "CEO Dashboard", icon: LayoutDashboard },
+      { href: "/dashboard/wallet", label: "Wallet", icon: Wallet },
     ],
   },
   {
-    label: "CRM",
+    label: "Farm",
     items: [
-      { href: "/dashboard/leads", label: "Leads", icon: Users },
-      {
-        href: "/dashboard/appointments",
-        label: "Appointments",
-        icon: CalendarDays,
-      },
+      { href: "/dashboard/farm/control", label: "Farm", icon: Tractor },
+      { href: "/dashboard/farm/daily-reports", label: "Daily Reports", icon: FileText },
+      { href: "/dashboard/farm/operational-requests", label: "Requests", icon: ClipboardList },
+      { href: "/dashboard/farm/purchases", label: "Purchases", icon: ClipboardList },
+      { href: "/dashboard/farm/sales", label: "Sales", icon: Package },
+      { href: "/dashboard/farm/expenses", label: "Expenses", icon: Package },
+      { href: "/dashboard/farm/inventory", label: "Stock & deaths", icon: Package },
+      { href: "/dashboard/farm/feed-stock", label: "Feed", icon: Package },
+      { href: "/dashboard/farm/health", label: "Health", icon: Package },
+      { href: "/dashboard/farm/batches", label: "Ponds & pens", icon: Package },
+      { href: "/dashboard/farm/performance", label: "Growth", icon: Package },
+      { href: "/dashboard/farm/stores", label: "Store counts", icon: Package },
+      { href: "/dashboard/farm/supplies", label: "Supplies", icon: Package },
+      { href: "/dashboard/farm/credit", label: "Customers", icon: Package },
     ],
-  },
-  {
-    label: "Content",
-    items: [{ href: "/dashboard/blog", label: "Blog", icon: FileText }],
   },
   {
     label: "Businesses",
@@ -68,31 +75,27 @@ const NAV_SECTIONS = [
       { href: "/dashboard/ultratidy", label: "UltraTidy", icon: Sparkles },
       { href: "/dashboard/dba", label: "DBA Products", icon: ShoppingBag },
       { href: "/dashboard/courses", label: "Courses", icon: GraduationCap },
-      { href: "/dashboard/farm/control", label: "Farm", icon: Tractor },
-      { href: "/dashboard/farm/supplies", label: "Farm Supplies", icon: Package },
-      { href: "/dashboard/farm/credit", label: "Customers & payments", icon: Package },
-      { href: "/dashboard/farm/batches", label: "Sites and batches", icon: Package },
-      { href: "/dashboard/farm/health", label: "Health tasks", icon: Package },
-      { href: "/dashboard/farm/performance", label: "Batch performance", icon: Package },
-      { href: "/dashboard/farm/stores", label: "Stores & counts", icon: Package },
-      { href: "/dashboard/farm/feed-stock", label: "Feed Inventory", icon: Package },
-      { href: "/dashboard/farm/daily-reports", label: "Daily Reports", icon: FileText },
-      { href: "/dashboard/farm/purchases", label: "Purchases & deliveries", icon: ClipboardList },
-      { href: "/dashboard/farm/operational-requests", label: "Operational Requests", icon: ClipboardList },
       { href: "/dashboard/properties", label: "Properties", icon: Building2 },
-      { href: "/dashboard/content", label: "Content Manager", icon: Radio },
+      { href: "/dashboard/content", label: "Content", icon: Radio },
+    ],
+  },
+  {
+    label: "CRM",
+    items: [
+      { href: "/dashboard/leads", label: "Leads", icon: Users },
+      { href: "/dashboard/appointments", label: "Appointments", icon: CalendarDays },
+      { href: "/dashboard/blog", label: "Blog", icon: FileText },
     ],
   },
   {
     label: "Team",
     items: [
-      { href: "/dashboard/funds", label: "Funds & Approvals", icon: ClipboardList },
       { href: "/dashboard/managers", label: "Manage Accounts", icon: UserCog },
     ],
   },
 ];
 
-// â”€â”€ Sub-components â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// Sub-components
 
 function BrandLogo({ collapsed }: { collapsed: boolean }) {
   return (
@@ -160,7 +163,7 @@ function NavContent({
             <div className="my-2 mx-3 border-t border-white/8" />
           )}
           <div className="px-3 space-y-0.5">
-            {section.items.filter(item=>(item.href!=="/dashboard/funds"||enabled===true)&&(!item.href.startsWith("/dashboard/farm/")||item.href==="/dashboard/farm/control"||pathname.startsWith("/dashboard/farm"))).map((item) => {
+            {section.items.filter(item=>(item.href!=="/dashboard/wallet"||enabled===true)&&(!item.href.startsWith("/dashboard/farm/")||item.href==="/dashboard/farm/control"||pathname.startsWith("/dashboard/farm"))).map((item) => {
               const isActive = isDashboardDestinationActive(pathname, item.href, NAV_SECTIONS.flatMap(section => section.items.map(link => link.href)));
               return (
                 <Link
@@ -274,7 +277,7 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
   );
 }
 
-// â”€â”€ Main Sidebar export â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// Main Sidebar export
 
 export function Sidebar() {
   const pathname = usePathname();
@@ -284,7 +287,7 @@ export function Sidebar() {
 
   return (
     <>
-      {/* â”€â”€ Desktop sidebar â”€â”€ */}
+      {/* Desktop sidebar */}
       <aside
         className={cn(
           "hidden lg:flex flex-col border-r border-white/5 bg-[#211f30] transition-all duration-200 relative shrink-0",
@@ -327,7 +330,7 @@ export function Sidebar() {
         </div>
       </aside>
 
-      {/* â”€â”€ Mobile sidebar â”€â”€ */}
+      {/* Mobile sidebar */}
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
         <SheetTrigger asChild>
           <Button

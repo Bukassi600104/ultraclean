@@ -19,14 +19,48 @@ export function dashboardBackLink(pathname: string) {
   if(pathname==='/dashboard/farm/control'||pathname==='/dashboard/farm')return {href:'/dashboard',label:'Back to CEO Dashboard'};
   for (const [prefix, href, label] of [
     ["/dashboard/managers/", "/dashboard/managers", "Back to Manage Accounts"],
+    ["/dashboard/wallet/", "/dashboard/wallet", "Back to Wallet"],
     ["/dashboard/dba/products/", "/dashboard/dba/products", "Back to Products"],
     ["/dashboard/blog/", "/dashboard/blog", "Back to Blog"],
     ["/dashboard/leads/", "/dashboard/leads", "Back to Leads"],
-    ["/dashboard/farm/", "/dashboard/farm/control", "Back to Farm control centre"],
-    ["/dashboard/ultratidy/", "/dashboard/ultratidy", "Back to UltraTidy Overview"],
-    ["/dashboard/dba/", "/dashboard/dba", "Back to DBA Overview"],
+    ["/dashboard/farm/sales/", "/dashboard/farm/sales", "Back to Sales"],
+    ["/dashboard/farm/", "/dashboard/farm/control", "Back to Farm"],
+    ["/dashboard/ultratidy/", "/dashboard/ultratidy", "Back to UltraTidy"],
+    ["/dashboard/dba/", "/dashboard/dba", "Back to DBA"],
   ]) if (pathname.startsWith(prefix)) return { href, label };
   return { href: "/dashboard", label: "Back to CEO Dashboard" };
+}
+
+// Plain names for every page, used by Back buttons ("Back to Daily Reports").
+const PAGE_LABELS: Record<string,string> = {
+  "/dashboard": "CEO Dashboard", "/dashboard/wallet": "Wallet", "/dashboard/wallet/statement": "Daily statement",
+  "/dashboard/funds": "Funds", "/dashboard/managers": "Manage Accounts", "/dashboard/settings": "Settings",
+  "/dashboard/leads": "Leads", "/dashboard/appointments": "Appointments", "/dashboard/blog": "Blog", "/dashboard/blog/new": "New post",
+  "/dashboard/courses": "Courses", "/dashboard/dba": "DBA", "/dashboard/dba/products": "Products", "/dashboard/dba/sales": "DBA sales",
+  "/dashboard/ultratidy": "UltraTidy", "/dashboard/ultratidy/expenses": "UltraTidy expenses", "/dashboard/ultratidy/inflow": "UltraTidy money in", "/dashboard/ultratidy/inventory": "UltraTidy stock",
+  "/dashboard/properties": "Properties", "/dashboard/content": "Content",
+  "/dashboard/farm": "Farm", "/dashboard/farm/control": "Farm", "/dashboard/farm/daily-reports": "Daily Reports",
+  "/dashboard/farm/operational-requests": "Requests", "/dashboard/farm/purchases": "Purchases", "/dashboard/farm/sales": "Sales",
+  "/dashboard/farm/expenses": "Expenses", "/dashboard/farm/inventory": "Stock & deaths", "/dashboard/farm/feed-stock": "Feed",
+  "/dashboard/farm/daily-feed": "Daily feeding", "/dashboard/farm/health": "Health", "/dashboard/farm/batches": "Ponds & pens",
+  "/dashboard/farm/performance": "Growth", "/dashboard/farm/today": "Daily records", "/dashboard/farm/stores": "Store counts",
+  "/dashboard/farm/supplies": "Supplies", "/dashboard/farm/credit": "Customers", "/dashboard/farm/history": "Old farm records",
+  "/dashboard/farm/configuration": "Farm settings", "/dashboard/farm/support": "Support access",
+  "/manager": "Farm Overview", "/manager/wallet": "My wallet", "/manager/sales": "Sales", "/manager/expenses": "Expenses", "/manager/daily-report": "Daily Report",
+  "/manager/daily-report/history": "Report history", "/manager/operational-requests": "Requests", "/manager/purchases": "Purchases",
+  "/manager/stock": "Stock", "/manager/inventory": "Stock", "/manager/mortality": "Deaths", "/manager/feed-stock": "Feed",
+  "/manager/daily-feed": "Daily feeding", "/manager/health": "Health", "/manager/performance": "Growth", "/manager/today": "Daily records",
+  "/manager/stores": "Store counts", "/manager/supplies": "Supplies", "/manager/credit": "Customers", "/manager/cash": "Money",
+  "/manager/records": "Records", "/property": "Property Overview", "/content": "Content Overview",
+};
+export function pageLabel(path: string) {
+  // The farm app is also served without the /manager prefix on its own domain.
+  const known = PAGE_LABELS[path] ?? PAGE_LABELS["/manager" + (path === "/" ? "" : path)];
+  if (known) return known;
+  for (const [prefix, label] of [["/dashboard/managers/", "Manager report"], ["/dashboard/leads/", "Lead"], ["/dashboard/farm/sales/", "Sales"],
+    ["/manager/sales/", "Sales"], ["/sales/", "Sales"], ["/manager/expenses/", "Expenses"], ["/expenses/", "Expenses"], ["/property/", "Property"], ["/content/", "Content"]])
+    if (path.startsWith(prefix)) return label;
+  return "previous page";
 }
 
 export function isDashboardDestinationActive(pathname: string, href: string, destinations: string[]) {
