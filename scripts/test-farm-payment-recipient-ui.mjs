@@ -51,7 +51,7 @@ const server=createServer((request,response)=>{
 });
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const origin='http://127.0.0.1:'+server.address().port,browser=await chromium.launch();
-const labels=['Primefield Account','Sales and Procurement','Farm Supervisor'];
+const labels=['Paid into the bank (Primefield Account)','Sales and Procurement','Cash held by the farm supervisor'];
 try {
   for(const width of [375,1440]){
     const page=await browser.newPage({viewport:{width,height:900}});

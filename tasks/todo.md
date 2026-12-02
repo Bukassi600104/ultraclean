@@ -489,6 +489,6 @@ The baseline is `63da08cab4d90468b4d8297c5202863f5d18a3a9`. The release uses a n
 - [x] Phase 2 (database): farm-only wallets for farm managers and the Procurement Manager (`20261202120000_staff_wallets.sql`). Property and content have no wallet (user correction, 2 Dec). 63 isolated checks; all existing cash suites pass.
 - [x] Phase 2 (screens): My wallet (farm app), Procurement app `/procurement`, Bimbo's Wallet and Daily statement, PM login in Manage Accounts, wallet line on the expense form, cancel for a refused expense.
 - [ ] Phase 2 follow-up: count Procurement Manager spends in Farm expense totals (with Phase 4 overviews).
-- [ ] Phase 3: sales recorded to the bank, daily statement, close-out list (₦372,200 stuck expenses, Emmanuel's ₦24,100, duplicate CEO sales wallet).
+- [x] Phase 3: sales paid into the bank (Primefield Account) by the manager or Bimbo (`20261202130000_farm_sales_bank.sql`, 27 isolated checks); sales section in the Daily statement; Old items to close out (stuck expenses link to the existing Funds review, Emmanuel's sales cash, second CEO login moved to Bimbo, unconfirmed transfers, unpaid approved purchases). Live check on 2 Dec: stuck expenses total ₦367,700 (12 items, the ₦4,000 Engineer workmanship is the likely "electrician"); unconfirmed transfers to Emmanuel ₦399,150; second CEO login holds ₦187,000.
 - [ ] Phase 4: overviews. Phase 5: stock total, deaths, feed types. Phase 6: purchases view-only, simpler titles.
 - [ ] Full check: all tests, build, balances. No push, deploy or live migration without release approval.

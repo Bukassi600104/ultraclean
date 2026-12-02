@@ -3,7 +3,7 @@ import {cashReceiver, type CashReceiver} from './operations-cash-validation';
 export const farmSupervisorChoice = 'farm_supervisor';
 
 export const farmPaymentDestinations = [
-  {id: 'primefield_account', label: 'Primefield Account'},
+  {id: 'primefield_account', label: 'Paid into the bank (Primefield Account)'},
   {id: 'sales_and_procurement', label: 'Sales and Procurement'},
 ] as const;
 

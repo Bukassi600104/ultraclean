@@ -63,7 +63,7 @@ function FarmReceiverSelect({value, onChange, disabled, hidden, keepExisting, pa
         }}>
         <option value="">{keepExisting ? 'Keep the recorded recipient' : disabled && value && !receiver ? 'Previously saved recipient' : 'Choose who received the payment'}</option>
         {farmPaymentDestinations.map(option => <option key={option.id} value={'farm:' + option.id}>{option.label}</option>)}
-        <option value={farmSupervisorChoice}>Farm Supervisor</option>
+        <option value={farmSupervisorChoice}>Cash held by the farm supervisor</option>
       </select>
     </label>
     {isSupervisor && !ownPeriod && !disabled && (paymentDate ? <DatedFarmSupervisor key={paymentDate} date={paymentDate} pinned={pinned} recheckPeriod={recheckPeriod} onChange={onChange}/> : <p className="text-sm">Enter the payment date to find the supervisor.</p>)}

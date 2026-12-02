@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { DashboardHeader } from "@/components/dashboard/DashboardHeader";
 import { lagosToday, money, roleLabel, type WalletEntry } from "@/lib/staff-wallet";
 import { entryTitle, useWalletData } from "@/components/wallet/StaffWalletPanel";
+import { SalesStatement } from "@/components/wallet/CeoSalesMoney";
 
 const field = "min-h-11 rounded-lg border border-slate-300 bg-white px-3 text-base";
 
@@ -21,11 +22,14 @@ export default function WalletStatementPage() {
   const owner = (id: string) => data?.wallets.find(w => w.id === id);
 
   return <div className="space-y-6">
-    <DashboardHeader title="Daily statement" subtitle="Money into and out of the farm wallets" />
+    <DashboardHeader title="Daily statement" subtitle="Farm sales money and farm wallets, day by day" />
     <div className="flex flex-wrap items-end gap-3">
       <label className="text-sm font-medium">From<input type="date" max={to} className={field + " block"} value={from} onChange={e => setFrom(e.target.value)} /></label>
       <label className="text-sm font-medium">To<input type="date" min={from} max={today} className={field + " block"} value={to} onChange={e => setTo(e.target.value)} /></label>
     </div>
+    <h2 className="text-lg font-semibold">Sales money</h2>
+    <SalesStatement from={from} to={to} />
+    <h2 className="pt-2 text-lg font-semibold">Farm wallets</h2>
     {loadError && <p role="alert" className="text-red-700">{loadError} <button className="font-semibold underline" onClick={() => void load()}>Try again</button></p>}
     {!data && !loadError && <p className="text-slate-600">Loading…</p>}
     {data && <>

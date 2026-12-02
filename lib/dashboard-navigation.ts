@@ -33,7 +33,7 @@ export function dashboardBackLink(pathname: string) {
 
 // Plain names for every page, used by Back buttons ("Back to Daily Reports").
 const PAGE_LABELS: Record<string,string> = {
-  "/dashboard": "CEO Dashboard", "/dashboard/wallet": "Wallet", "/dashboard/wallet/statement": "Daily statement",
+  "/dashboard": "CEO Dashboard", "/dashboard/wallet": "Wallet", "/dashboard/wallet/statement": "Daily statement", "/dashboard/wallet/close-out": "Old items to close out",
   "/dashboard/funds": "Funds", "/dashboard/managers": "Manage Accounts", "/dashboard/settings": "Settings",
   "/dashboard/leads": "Leads", "/dashboard/appointments": "Appointments", "/dashboard/blog": "Blog", "/dashboard/blog/new": "New post",
   "/dashboard/courses": "Courses", "/dashboard/dba": "DBA", "/dashboard/dba/products": "Products", "/dashboard/dba/sales": "DBA sales",

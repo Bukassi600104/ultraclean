@@ -47,7 +47,7 @@ export function CeoWallet() {
       <Card><CardContent className="p-4"><p className="text-sm text-slate-600">Requests waiting for you</p><p className="text-2xl font-bold">{waiting.length}</p></CardContent></Card>
       <Card><CardContent className="p-4"><p className="text-sm text-slate-600">Cash handovers that do not match</p><p className={"text-2xl font-bold " + (data.handover_gaps.length ? "text-amber-700" : "")}>{data.handover_gaps.length}</p></CardContent></Card>
     </div>
-    <div className="flex flex-wrap gap-2"><button className={primary} onClick={() => startSend({})}>Send money</button><Link href="/dashboard/wallet/statement" className="inline-flex min-h-11 items-center rounded-lg border bg-white px-4 font-semibold">Daily statement</Link></div>
+    <div className="flex flex-wrap gap-2"><button className={primary} onClick={() => startSend({})}>Send money</button><Link href="/dashboard/wallet/statement" className="inline-flex min-h-11 items-center rounded-lg border bg-white px-4 font-semibold">Daily statement</Link><Link href="/dashboard/wallet/close-out" className="inline-flex min-h-11 items-center rounded-lg border bg-white px-4 font-semibold">Old items to close out</Link></div>
     {notice && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900">{notice}</p>}
     {error && !sending && <p role="alert" className="text-sm text-red-700">{error}</p>}
     {sending && <SendMoney key={JSON.stringify(sending)} data={data} preset={sending} onClose={() => setSending(null)} send={send} busy={busy} error={error} />}

@@ -1,6 +1,7 @@
 "use client";
 import {useManagerFetch} from "@/contexts/ManagerPeriodContext";
 import {ManagerFunds} from "@/components/manager/ManagerFunds";
+import {ManagerSalesCash} from "@/components/wallet/SalesMoney";
 
 import { formatCurrency } from "@/lib/utils";
 import { farmDateToday } from "@/lib/farm-products";
@@ -57,6 +58,7 @@ export default function ManagerCashPage() {
 
   return (
     <div className="mx-auto max-w-lg space-y-6 px-4">
+      <ManagerSalesCash/>
       <ManagerFunds business="farm"/>
       {/* Page header with refresh */}
       <div className="mb-5 flex items-center justify-between">

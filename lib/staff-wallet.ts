@@ -33,3 +33,14 @@ export function money(value: string | number | null | undefined, currency = "NGN
   return (n < 0 ? "-" : "") + symbol + Math.abs(n).toLocaleString("en-NG", { maximumFractionDigits: 2 });
 }
 export const lagosToday = () => new Date(Date.now() + 3600_000).toISOString().slice(0, 10);
+
+// Farm sales money: who holds it, and where it went (the bank is the Primefield Account).
+export type SalesHolder = { id: string; name: string; holder_type: string; is_bank: boolean; is_other_ceo: boolean; balance: string; received: string; paid_out: string };
+export type SalesEntry = { event_id: string; account_id: string; date: string; amount: string; kind: "sale" | "deposit" | "moved" | "spent" | "correction" | "other"; from: string; to: string; note: string | null; recorded_by: string | null };
+export type CloseOut = {
+  pending_expenses: { id: string; date: string; amount: string; kind: string; category: string | null; paid_to: string | null; description: string | null; manager: string | null; period_id: string | null }[];
+  unconfirmed_transfers: { event_id: string; date: string; amount: string; note: string | null; manager: string }[];
+  open_purchases: { id: string; date: string; total: string; supplier: string | null; description: string | null; status: string }[];
+};
+export type SalesMoneyData = { is_admin: boolean; from: string; to: string; holders: SalesHolder[]; entries: SalesEntry[]; closeout: CloseOut | null };
+export const salesKindLabel: Record<SalesEntry["kind"], string> = { sale: "Sale paid", deposit: "Paid into the bank", moved: "Moved to Bimbo Oyedotun", spent: "Spent from sales money", correction: "Correction", other: "Other" };
