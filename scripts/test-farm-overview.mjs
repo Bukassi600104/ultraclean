@@ -76,7 +76,13 @@ try {
   assert.equal(historicalView.deathsOnEndDate,0);assert.equal(historicalView.mortality.total,4);
   assert.equal(result.produce.find(p=>p.label==='Pig').amount,12,'Assigned batch without a category grant remains visible');
   assert.equal(result.produce.find(p=>p.label==='Eggs in store').amount,null);
-  assert.deepEqual(result.feed.map(r=>[r.label,r.amount]),[['fish (foreign)',null],['fish (local)',0],['goat (local)',null],['pig (local)',null]]);
+  assert.deepEqual(result.feed.map(r=>[r.label,r.amount]),[['Catfish feed · imported',null],['Catfish feed · local',0],['Goat and ram feed · local',null],['Pig feed · local',null]]);
+  const animals=result.produce.filter(p=>['fish','animals','birds'].includes(p.unit));
+  assert.equal(result.stockTotal,animals.reduce((n,p)=>n+Number(p.amount??0),0),'One combined total of all animals');
+  const goatRow=result.produce.find(p=>p.product==='goat');
+  assert.ok(goatRow);assert.equal(goatRow.dailyCount?.quantity,9,'Goat daily report count sits next to the goat stock record');
+  const fishRow=result.produce.find(p=>p.product==='catfish');
+  assert.ok(fishRow);assert.equal(fishRow.dailyCount?.quantity,55,'Catfish daily count adds each pond’s latest count');
   assert.equal(result.debt,'50.20');
   assert.equal(result.requestCount,1);assert.equal(result.purchaseCount,1);assert.equal(result.purchaseAmount,'25.50');
   assert.equal(result.mortality.total,2);assert.deepEqual(result.dailyReports.map(r=>r.area),['farm1_pond2']);

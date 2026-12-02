@@ -91,3 +91,8 @@ This file is updated after corrections or non-obvious decisions to prevent repea
 ## 2026-12-02 Wallets are farm-only
 - Correction from the user: wallets are only for the farm (farm managers and the Procurement Manager, who sits under the farm). Do not add wallets to property or content. Confirm which businesses a money feature covers before building for every app.
 - When patching `business_cash_write`, never change `p_payload` before the original writer runs: the inner writer re-checks the retry fingerprint and fails with "This retry belongs to a different period or entry". Add the wallet payer only in the `business_cash_effect` call.
+
+## 2 Dec 2026: posting through existing guarded writers
+- Every new mortality movement requires a photo (wrapper check). Report-derived deaths skip it only via a transaction-local flag (`farm.report_deaths`) set by `farm_report_deaths_write`; patched with the precondition-checked DO-block pattern.
+- A wrapper that re-derives its payload (accept count: target = count + later movements) breaks the inner writer's retry fingerprint on a retry. Keep the wrapper's own receipt (`farm_accept_count_receipts`) and return it before recomputing.
+- Count-approval adjustments share `created_at` with their `farm_stock_count_decisions` row (same transaction); exclude them when summing "real" farm movements.

@@ -1,5 +1,6 @@
 "use client";
 import { livestockGroupLabel } from "@/lib/farm-livestock-categories";
+import { ReportDeaths } from "@/components/farm/ReportDeaths";
 
 import Link from 'next/link';
 import { LivestockInventoryBreakdown } from "@/components/manager/LivestockInventoryBreakdown";
@@ -282,6 +283,7 @@ export default function FarmInventoryPage() {
 
           {/* ── Mortality Tab ── */}
           <TabsContent value="mortality" className="mt-4 space-y-5">
+            <ReportDeaths onAdded={() => setRefresh(n => n + 1)} />
             {/* Mortality Rate Summary Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               {isLoading

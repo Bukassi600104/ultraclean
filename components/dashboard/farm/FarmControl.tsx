@@ -83,7 +83,7 @@ export function FarmControl({compact=false,range,name}:{compact?:boolean;range?:
         <div className={card}><h3 className="font-bold">Needs attention now</h3>{attention.length?<ul className="divide-y">{attention.slice(0,3).map(a=><li key={a.id}><Link className="block min-h-11 py-2 text-sm text-emerald-950" href={reportLink(a.href)}><strong>{a.title}</strong> · {a.detail}</Link></li>)}</ul>:<p className="mt-2 text-sm">No recorded decisions require attention.</p>}</div>
         <Link className={button} href={'/dashboard/farm/control?'+query}>Open farm reports and controls</Link>
       </>:<>
-        <FarmOverviewPanels data={data.overview} alerts={data.alerts} link={reportLink}/>
+        <FarmOverviewPanels data={data.overview} alerts={data.alerts} link={reportLink} canAccept/>
         <FarmMoneyTiles/>
         <section className={card}><h3 className="text-lg font-bold">Farm finances</h3><dl className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">{[['Paid operating expenses',money(finance.total_expenses)],['Recorded operating result',money(finance.operational_net)],['Tracked money held',money(funds)]].map(([label,value])=><div key={label}><dt className="text-sm text-slate-600">{label}</dt><dd className="break-words text-xl font-bold tabular-nums">{value}</dd></div>)}</dl>
           <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">

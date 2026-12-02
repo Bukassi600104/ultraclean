@@ -1,10 +1,11 @@
 import Link from 'next/link';
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import type { FarmOverview } from '@/lib/farm-overview';
 import type { FarmAlert } from '@/lib/farm-summary';
 import { formatExactCurrency } from '@/lib/money';
 import { farmProductLabel } from '@/lib/farm-products';
 import { areaTitle, reportArea } from '@/lib/farm-report-areas';
+import { useReportDeaths } from '@/components/farm/ReportDeaths';
 
 const card = 'min-w-0 rounded-xl border border-[#d5ded3] bg-white p-4 sm:p-5';
 const heading = 'text-lg font-bold tracking-tight text-[#192d22]';
@@ -16,8 +17,8 @@ export const overviewDate = (date: string) => {
   return Number.isFinite(day.getTime()) ? new Intl.DateTimeFormat('en-GB', {day:'numeric', month:'short', year:'numeric', timeZone:'UTC'}).format(day) : 'Choose a date';
 };
 
-export function FarmOverviewPanels({data, alerts, link, supervisor=false}: {
-  data: FarmOverview; alerts: FarmAlert[]; link: (path: string) => string; supervisor?: boolean;
+export function FarmOverviewPanels({data, alerts, link, supervisor=false, canAccept=false}: {
+  data: FarmOverview; alerts: FarmAlert[]; link: (path: string) => string; supervisor?: boolean; canAccept?: boolean;
 }) {
   const recordedAnimals = data.produce.filter(p => ['animals', 'birds'].includes(p.unit) && p.amount != null);
   const counted = data.feed.filter(f => f.amount != null);
@@ -37,7 +38,7 @@ export function FarmOverviewPanels({data, alerts, link, supervisor=false}: {
     (supervisor ? 'mortality?' : 'inventory?tab=mortality&') + new URLSearchParams({from, to}) + '#mortality-log',
   );
   const tiles = [
-    {label:'Current recorded stock', value:stockSummary, note:'Stock records · view by product', href:'#produce-quantities'},
+    {label:'Current recorded stock', value:data.stockTotal==null?'Not recorded':count(data.stockTotal), note:(data.stockTotal==null?'':stockSummary+' · ')+'Tap for each animal', href:'#produce-quantities'},
     {label:'Feed in store', value:counted.length?count(counted.reduce((n,f)=>n+Number(f.amount),0)):missing?'Count needed':data.feedTypesComplete?'No feed recorded':'Unavailable', note:counted.length?(missing?'Bags counted · '+missing+(missing===1?' type needs':' types need')+' a count':'Unopened bags'):'Unopened bags', href:'#feed-quantities'},
     {label:data.to===data.today?'Mortality today':'Mortality on '+overviewDate(data.to), value:data.deathsOnEndDate==null?'Unavailable':count(data.deathsOnEndDate), note:'Recorded deaths on this day · Nigeria time', href:mortalityLink(data.to, data.to)},
     {label:'Sales', value:money(data.sales), note:money(data.collected)+' received', href:link('sales')},
@@ -85,7 +86,7 @@ export function FarmOverviewPanels({data, alerts, link, supervisor=false}: {
       <section id="produce-quantities" className={card+' scroll-mt-28'}>
         <div className="flex items-center justify-between gap-2"><h3 className={heading}>Produce on hand</h3><Link className={action} href={link('stores?view=animals')}>{supervisor?'Record animal count':'Review or correct counts'}</Link></div>
         <p className="text-xs text-[#526355]">Current recorded stock · {overviewDate(data.today)}</p>
-        <QuantityList rows={data.produce} empty="No produce inventory recorded in this view." stockLink={id=>link('stores?view=animals#stock-'+encodeURIComponent(id))} supervisor={supervisor}/>
+        <QuantityList rows={data.produce} empty="No produce inventory recorded in this view." stockLink={id=>link('stores?view=animals#stock-'+encodeURIComponent(id))} supervisor={supervisor} canAccept={canAccept}/>
         <div className="flex flex-wrap gap-x-4">
           <Link className={action} href={link('inventory')}>View inventory</Link>
           {supervisor && <Link className={action} href={link('stock')}>Add stock</Link>}
@@ -106,6 +107,7 @@ export function FarmOverviewPanels({data, alerts, link, supervisor=false}: {
           <summary className="min-h-11 cursor-pointer content-center font-semibold">Mortality in selected period</summary>
           <p>{count(data.mortality.total)} recorded {data.mortality.total===1?'death':'deaths'} · {overviewDate(data.from)} to {overviewDate(data.to)}</p>
           <p>{data.mortality.products.map(m=>farmProductLabel(m.product)+' '+count(m.quantity)).join(' · ')}</p>
+          <PendingReportDeaths from={data.from} to={data.to}/>
           <Link className={action} href={mortalityLink(data.from, data.to)}>View mortality records for this period</Link>
         </details>
       </section>
@@ -124,11 +126,50 @@ function PreviewRows<T extends {id:string}>({rows,render}:{rows:T[];render:(row:
   return <>{list(rows.slice(0,4))}{rows.length>4&&<details><summary className="min-h-11 cursor-pointer content-center text-sm font-semibold text-emerald-900">Show {rows.length-4} more</summary>{list(rows.slice(4))}</details>}</>;
 }
 
-function QuantityList({rows,empty,stockLink,supervisor}:{rows:FarmOverview['produce'];empty:string;stockLink?:(id:string)=>string;supervisor?:boolean}) {
+function QuantityList({rows,empty,stockLink,supervisor,canAccept=false}:{rows:FarmOverview['produce'];empty:string;stockLink?:(id:string)=>string;supervisor?:boolean;canAccept?:boolean}) {
   return rows.length?<dl className="mt-2 divide-y divide-[#dde4d9]">{rows.map(row=><div key={row.label} className="flex min-h-10 flex-wrap items-baseline justify-between gap-x-3 py-2 text-sm"><dt className="break-words capitalize">{row.label}</dt><dd className="text-right font-bold tabular-nums">{row.amount===null?'Count needed':count(row.amount)+' '+row.unit}{'usableKg' in row&&row.usableKg!=null&&<small className="ml-2 font-normal">({String(row.usableKg)} kg estimated usable)</small>}</dd>
     {stockLink&&row.stockId&&['animals','birds','fish'].includes(row.unit)&&<dd className="flex w-full flex-wrap items-center justify-between gap-x-2 text-xs text-[#455749]">
       <span>{row.lastCount?'Last counted '+count(row.lastCount.quantity)+' · '+overviewDate(row.lastCount.date)+' · '+row.lastCount.status:'Physical count not yet recorded'}</span>
       <Link className={action} href={stockLink(row.stockId)}>{supervisor?'Count ':'Review '}{row.label}</Link>
     </dd>}
+    {row.dailyCount&&row.amount!=null&&<dd className="w-full text-xs text-[#455749]">
+      <span>Daily report count {count(row.dailyCount.quantity)} · {overviewDate(row.dailyCount.date)}{row.dailyCount.quantity===row.amount?' · matches the stock record':<strong className="text-amber-800"> · {row.dailyCount.quantity>row.amount?'+':'−'}{count(Math.abs(row.dailyCount.quantity-row.amount))} against the stock record</strong>}</span>
+      {row.dailyCount.parts.length>1&&<span className="block">{row.dailyCount.parts.map(p=>p.label.replace(/^Catfish · /,'')+' '+count(p.quantity)+(p.date!==row.dailyCount!.date?' ('+overviewDate(p.date)+')':'')).join(' · ')}</span>}
+      {canAccept&&row.stockId&&row.dailyCount.quantity!==row.amount&&<AcceptCount stockId={row.stockId} label={row.label} quantity={row.dailyCount.quantity} date={row.dailyCount.date}/>}
+    </dd>}
   </div>)}</dl>:<p className="mt-3 text-sm text-[#455749]">{empty}</p>;
+}
+
+/** Bimbo sets the stock record from a daily report count. It is saved as a logged count and approval; nothing earlier changes. */
+function AcceptCount({stockId,label,quantity,date}:{stockId:string;label:string;quantity:number;date:string}) {
+  const [open,setOpen]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[done,setDone]=useState('');
+  const requestId=useRef<string|null>(null);
+  async function accept(){
+    requestId.current??=crypto.randomUUID();setBusy(true);setError('');
+    try{
+      const response=await fetch('/api/farm/accept-count',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({payload:{stock_id:stockId,count_date:date,quantity},request_id:requestId.current})});
+      const body=await response.json().catch(()=>({}));
+      if(response.status>=500)throw Error(body.error||'Not saved. Press Accept again.');
+      requestId.current=null;
+      if(!response.ok){setError(body.error||'This count was not accepted.');return;}
+      setDone(label+' stock record is now '+count(Number(body.data?.quantity))+'.');setOpen(false);
+      window.dispatchEvent(new Event('farm-records-synced'));
+    }catch(e){setError(e instanceof Error?e.message:'Not saved. Press Accept again.');}
+    finally{setBusy(false);}
+  }
+  if(done)return <p role="status" className="mt-1 font-semibold text-emerald-900">{done}</p>;
+  return <span className="mt-1 block">
+    {!open?<button type="button" className={action} onClick={()=>{setError('');setOpen(true);}}>Accept this count</button>:
+    <span className="block rounded-lg bg-[#f1f4ee] p-3">
+      <span className="block">Set the {label} stock record from this count of {count(quantity)} on {overviewDate(date)}? Anything recorded after that day is allowed for. The change is logged; earlier records stay as they are.</span>
+      <span className="mt-2 flex flex-wrap gap-2"><button type="button" disabled={busy} onClick={()=>void accept()} className="min-h-11 rounded-lg bg-[#295e40] px-4 text-sm font-bold text-white disabled:opacity-50">{busy?'Saving…':'Accept this count'}</button><button type="button" disabled={busy} onClick={()=>setOpen(false)} className="min-h-11 rounded-lg border border-[#bdcdbd] bg-white px-4 text-sm font-semibold">Cancel</button></span>
+    </span>}
+    {error&&<span role="alert" className="mt-1 block text-red-700">{error}</span>}
+  </span>;
+}
+
+function PendingReportDeaths({from,to}:{from:string;to:string}) {
+  const {rows}=useReportDeaths(from,to);
+  const waiting=(rows||[]).filter(r=>!r.added),deaths=waiting.reduce((n,r)=>n+Number(r.deaths),0);
+  return deaths>0?<p className="font-semibold text-amber-800">{count(deaths)} more {deaths===1?'death is':'deaths are'} written in daily reports but not in the mortality record yet. Open mortality to add {deaths===1?'it':'them'}.</p>:null;
 }

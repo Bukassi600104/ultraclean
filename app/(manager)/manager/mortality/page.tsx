@@ -6,6 +6,7 @@ import { useState, useEffect } from "react";
 import { toast } from "sonner";
 import { LIVESTOCK_PRODUCTS, farmDateToday } from "@/lib/farm-products";
 import { InventoryActivity } from "@/components/manager/InventoryActivity";
+import { ReportDeaths } from "@/components/farm/ReportDeaths";
 import { Skull, Check } from "lucide-react";
 
 import {FarmBatchPicker} from '@/components/manager/FarmBatchPicker';
@@ -116,11 +117,13 @@ export default function MortalityPage() {
       {draftError&&<p role="alert" className="text-sm text-red-700">{draftError}</p>}
       {pending&&<p role="status" className="rounded-xl border bg-amber-50 p-3 text-sm">{pending.conflict||'Saved on this phone. Upload pending. Keep this original dated entry for review.'}</p>}
 
+      <p className="text-sm text-gray-600">Deaths you write in a daily report are added here automatically. Only record deaths that are not in a daily report, so they are not counted twice.</p>
       <button onClick={handleSave} disabled={saving||!!pending||photoBusy}
         className="w-full flex items-center justify-center gap-2 rounded-2xl py-4 font-bold text-sm text-white disabled:opacity-60"
         style={{ backgroundColor: saving ? "#9ca3af" : "#dc2626" }}>
         {showSuccess ? <><Check className="h-5 w-5" />Recorded!</> : saving ? "Saving..." : "Record Mortality"}
       </button>
+      <ReportDeaths />
       <InventoryActivity action="mortality" refreshKey={requestId} />
     </div>
   );

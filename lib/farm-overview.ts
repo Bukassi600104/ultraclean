@@ -8,9 +8,11 @@ import type { ManagerReportData, ReportRow } from './manager-reports';
 import { sumMoney } from './money';
 import { displayRecordValue } from './record-display';
 import { areaTitle, reportArea } from './farm-report-areas';
+import { feedStockLabel, feedStockLabelFromText } from './farm-feed-groups';
 
-type Quantity = { label: string; amount: number | null; unit: string; stockId?: string;
-  lastCount?: { quantity: number; date: string; status: string } };
+type DailyCount = { quantity: number; date: string; parts: { label: string; quantity: number; date: string; reportId: string }[] };
+type Quantity = { label: string; amount: number | null; unit: string; stockId?: string; product?: string;
+  lastCount?: { quantity: number; date: string; status: string }; dailyCount?: DailyCount };
 type OverviewInput = {
   report: ManagerReportData; stores: StoreData; purchases: PurchaseData;
   currentPerformance: PerformanceSource; today: string; owed: string; dailyReports: ReportRow[] | null;
@@ -39,10 +41,26 @@ export function farmOverview({ report, stores, purchases, currentPerformance, to
       latestCounts.set(observation.asset_id, observation);
     }
   }
+  // Latest daily report head count per animal: each pond's latest count added together for catfish;
+  // for goats, ram, cattle and pigs, the areas counted on that animal's latest count day.
+  const reportCounts = (stores.area_observations || []).flatMap(row => {
+    const area = reportArea(row.area), quantity = row.observations.animal_count;
+    if (!area || typeof quantity !== 'number' || !Number.isSafeInteger(quantity) || quantity < 0 || row.date > today) return [];
+    const product = area.group === 'Catfish' ? 'catfish' : area.group === 'Piggery' ? 'pig' : area.key === 'goats' ? 'goat' : ['ram', 'cattle'].includes(area.key) ? area.key : null;
+    return product ? [{product, key: area.key, label: areaTitle(area), quantity, date: row.date, reportId: row.id}] : [];
+  });
+  const dailyCounts = new Map<string, DailyCount>();
+  for (const product of Array.from(new Set(reportCounts.map(r => r.product)))) {
+    const rows = reportCounts.filter(r => r.product === product), latest = new Map<string, typeof rows[number]>();
+    if (product === 'catfish') for (const r of rows) { const p = latest.get(r.key); if (!p || r.date > p.date) latest.set(r.key, r); }
+    else { const day = rows.reduce((d, r) => r.date > d ? r.date : d, ''); for (const r of rows) if (r.date === day && !latest.has(r.key)) latest.set(r.key, r); }
+    const parts = Array.from(latest.values()).sort((a, b) => a.label.localeCompare(b.label)).map(({label, quantity, date, reportId}) => ({label, quantity, date, reportId}));
+    dailyCounts.set(product, {quantity: parts.reduce((n, r) => n + r.quantity, 0), date: parts.reduce((d, r) => r.date > d ? r.date : d, ''), parts});
+  }
   const produce: Quantity[] = Array.from(quantities, ([product, amount]) => {
     const stockId = stockIds.get(product), last = stockId && latestCounts.get(stockId);
     return {
-      label: displayRecordValue(farmProductLabel(product)), amount, stockId,
+      label: displayRecordValue(farmProductLabel(product)), amount, stockId, product, dailyCount: dailyCounts.get(product),
       unit: product === 'catfish' ? 'fish' : ['chicken', 'turkey'].includes(product) ? 'birds'
         : ['goat', 'ram', 'pig', 'cattle'].includes(product) ? 'animals' : 'units',
       lastCount: last ? { quantity: last.quantity, date: last.date, status: last.decision?.decision === 'approve' ? 'Approved' : 'Awaiting review' } : undefined,
@@ -76,14 +94,14 @@ export function farmOverview({ report, stores, purchases, currentPerformance, to
   }).sort((a, b) => a.label.localeCompare(b.label));
   const livestockCount = countDate ? {date:countDate, quantity:readings.reduce((total, row) => total + row.quantity, 0), readings} : null;
   const physicalFeed = stores.assets.filter(a => a.resource === 'feed').map(a => ({
-    label: displayRecordValue(a.label), amount: a.quantity, unit: 'bags', usableKg: a.coverage?.usable_kg ?? null,
+    label: feedStockLabelFromText(displayRecordValue(a.label)), amount: a.quantity, unit: 'bags', usableKg: a.coverage?.usable_kg ?? null,
   }));
   const feedByType=new Map(physicalFeed.map(f=>[f.label.toLowerCase(),f]));
   // A dated purchase or feeding identifies a feed type. Only a physical count establishes its balance.
   const feedRecords=[...(report.records.farm_feed_purchases||[]),...(report.records.farm_daily_feed||[]),...(newerFeed||[])];
   for(const row of feedRecords){
     if(row.voided_at||!row.feed_type||String(row.date)>today)continue;
-    const label=displayRecordValue(row.feed_type)+' ('+(row.feed_source?displayRecordValue(row.feed_source):'source not recorded')+')';
+    const label=feedStockLabel(displayRecordValue(row.feed_type),row.feed_source?displayRecordValue(row.feed_source):null);
     if(!feedByType.has(label.toLowerCase()))feedByType.set(label.toLowerCase(),{label,amount:null,unit:'bags',usableKg:null});
   }
   const feed=Array.from(feedByType.values()).sort((a,b)=>a.label.localeCompare(b.label));
@@ -106,8 +124,11 @@ export function farmOverview({ report, stores, purchases, currentPerformance, to
       logs.push({id: b.id, title: [b.site_name, b.name].filter(Boolean).join(' · '), status: 'Due today', detail:'', path: 'today?date=' + today + '&batch_id=' + b.id});
     }
   }
+  // One number for all animals on hand (fish, livestock and birds); eggs are listed separately.
+  const animalStock = produce.filter(p => ['fish', 'animals', 'birds'].includes(p.unit));
+  const stockTotal = animalStock.some(p => p.amount != null) ? animalStock.reduce((n, p) => n + Number(p.amount ?? 0), 0) : null;
   return {
-    from: report.from, to: report.to, today, produce, livestockCount, pondCounts, feed, feedTypesComplete:newerFeed!==null, mortality, deathsOnEndDate, sales: report.farm.revenue, collected: report.farm.collections,
+    from: report.from, to: report.to, today, produce, stockTotal, livestockCount, pondCounts, feed, feedTypesComplete:newerFeed!==null, mortality, deathsOnEndDate, sales: report.farm.revenue, collected: report.farm.collections,
     expenses: report.farm.total_expenses, funds: report.farm.closing_balance, debt: owed,
     requestCount: requests.length, purchaseCount: pending.length, purchaseAmount: sumMoney(pending.map(p => p.total_exact)),
     todayReportsAvailable: dailyReports !== null, dailyReports: (dailyReports || []).filter(r => r.status === 'submitted' && r.report_date === today)
