@@ -4,7 +4,7 @@ import {createRequire} from 'node:module';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
-// Browser checks for the farm wallet, the Procurement Manager wallet, Bimbo's Wallet, the sales cash card and the close-out list.
+// Browser checks for the farm wallet, Sales and Procurement wallet, Bimbo's Wallet, the sales cash card and the close-out list.
 const require=createRequire(import.meta.url);
 const {chromium,expect}=require('@playwright/test');
 const {build}=await import(pathToFileURL(path.join(tmpdir(),'primefield-v2-test-runtime/node_modules/esbuild/lib/main.js')));
@@ -20,11 +20,11 @@ const bundle=await build({stdin:{contents:app,resolveDir:process.cwd(),loader:'t
 let state;
 function reset(){state={writes:[],failNext:0,
  wallets:{[manager]:{id:'w1',owner_id:manager,owner_name:'Emmanuel',owner_role:'manager',owner_suspended:false,business:'farm',currency:'NGN',onboarded:false,onboarded_at:null,opening_amount:null,balance:'0',received:'0',sent_by_bimbo:'0',spent:'0',given:'0',open_requests:0},
-  [pm]:{id:'w2',owner_id:pm,owner_name:'Procurement Manager',owner_role:'procurement_manager',owner_suspended:false,business:'farm',currency:'NGN',onboarded:true,onboarded_at:'2026-11-30',opening_amount:'0',balance:'0',received:'0',sent_by_bimbo:'0',spent:'0',given:'0',open_requests:0}},
+  [pm]:{id:'w2',owner_id:pm,owner_name:'Sales and Procurement',owner_role:'procurement_manager',owner_suspended:false,business:'farm',currency:'NGN',onboarded:true,onboarded_at:'2026-11-30',opening_amount:'0',balance:'0',received:'0',sent_by_bimbo:'0',spent:'0',given:'0',open_requests:0}},
  requests:[],holders:[{id:'h1',name:'Emmanuel',holder_type:'manager',is_bank:false,is_other_ceo:false,balance:'24100.00',received:'0',paid_out:'0'},{id:'h2',name:'CEO',holder_type:'ceo',is_bank:false,is_other_ceo:true,balance:'187000.00',received:'0',paid_out:'0'}]};}
 reset();
 const walletBody=(who)=>{const all=Object.values(state.wallets),own=who==='admin'?all:all.filter(w=>w.owner_id===who);
- return {is_admin:who==='admin',from:'2000-01-01',to:'2026-12-02',wallets:own,entries:[],requests:state.requests.filter(r=>who==='admin'||own.some(w=>w.id===r.wallet_id)),handover_gaps:who==='admin'?[{wallet_id:'w1',owner_name:'Emmanuel',difference:'5000'}]:[],managers:who===pm?[{owner_id:manager,name:'Emmanuel'}]:[],staff:who==='admin'?[{owner_id:manager,name:'Emmanuel',role:'manager',business:'farm'},{owner_id:pm,name:'Procurement Manager',role:'procurement_manager',business:'farm'}]:[]};};
+ return {is_admin:who==='admin',from:'2000-01-01',to:'2026-12-02',wallets:own,entries:[],requests:state.requests.filter(r=>who==='admin'||own.some(w=>w.id===r.wallet_id)),handover_gaps:who==='admin'?[{wallet_id:'w1',owner_name:'Emmanuel',difference:'5000'}]:[],managers:who===pm?[{owner_id:manager,name:'Emmanuel'}]:[],staff:who==='admin'?[{owner_id:manager,name:'Emmanuel',role:'manager',business:'farm'},{owner_id:pm,name:'Sales and Procurement',role:'procurement_manager',business:'farm'}]:[]};};
 const server=createServer(async(req,res)=>{
  const url=new URL(req.url,'http://x'),who=req.headers['x-who'];let body='';for await(const c of req)body+=c;
  const json=(s,d)=>{res.writeHead(s,{'Content-Type':'application/json'});res.end(JSON.stringify(d));};
@@ -57,13 +57,13 @@ try{
   let page=await open('manager',manager,width);
   await page.getByText('Set up your wallet').waitFor();await page.getByLabel('Cash at hand (₦)').fill('0');await page.getByRole('button',{name:'Start my wallet'}).click();
   await page.getByText('Your wallet is empty. You cannot record spending until money comes in.').waitFor();ok();
-  assert.equal(await page.getByRole('button',{name:'Cash received from Procurement Manager'}).isVisible(),true);ok();
+  assert.equal(await page.getByRole('button',{name:'Cash received from Sales and Procurement'}).isVisible(),true);ok();
   assert.equal(await page.getByRole('button',{name:'Record money spent'}).count(),0,'Managers record spending in Expenses');ok();
   await page.getByRole('button',{name:'Request funds'}).click();await page.getByLabel('Amount (₦)').fill('60000');await page.getByLabel('What is it for?').fill('Generator repair');
   state.failNext=1;await page.getByRole('button',{name:'Send request'}).click();await page.getByText('The wallet is unavailable. Please try again.').waitFor();
-  await page.getByRole('button',{name:'Send request'}).click();await page.getByText('Your request was sent to Bimbo.').waitFor();
+  await page.getByRole('button',{name:'Send request'}).click();await page.getByText('Your request was sent to the CEO.').waitFor();
   const reqs=state.writes.filter(w=>w.operation==='request');assert.equal(reqs.length,2);assert.equal(reqs[0].request_id,reqs[1].request_id,'A retry keeps the same identifier');ok();
-  await page.getByText('Waiting for Bimbo').waitFor();ok();
+  await page.getByText('Waiting for the CEO').waitFor();ok();
   assert.deepEqual(page.errors,[]);await page.close();
 
   // Procurement Manager: empty wallet greys out giving and spending.
@@ -73,7 +73,7 @@ try{
 
   // Bimbo: sends the requested money; the mismatch warning shows.
   page=await open('ceo','admin',width);await page.getByText('Emmanuel asks for ₦60,000').waitFor();
-  await page.getByText('The Procurement Manager gave ₦5,000 to Emmanuel that Emmanuel has not recorded as received.').waitFor();ok();
+  await page.getByText('Sales and Procurement gave ₦5,000 to Emmanuel that Emmanuel has not recorded as received.').waitFor();ok();
   await page.getByRole('button',{name:'Send money'}).nth(1).click();await expect(page.getByLabel('Amount (₦)')).toHaveValue('60000');
   await page.locator('form').getByRole('button',{name:'Send money'}).click();await page.getByText('Money sent. It is in the wallet now.').waitFor();
   assert.equal(state.wallets[manager].balance,'60000');assert.equal(state.writes.find(w=>w.operation==='send').payload.request_id,'r1');ok();
@@ -92,7 +92,7 @@ try{
   await page.getByText('Expenses waiting for you: ₦4,000').waitFor();
   assert.match(await page.getByRole('link',{name:'Review'}).getAttribute('href'),/\/dashboard\/funds\?business=farm&funding_id=p1#funding-reviews/);ok();
   await page.getByText('Money sent but not confirmed by the manager: ₦270,000').waitFor();await page.getByText('Emmanuel Adeolu',{exact:false}).first().waitFor();ok();
-  await page.getByRole('button',{name:'Move ₦187,000 to Bimbo Oyedotun'}).click();await page.getByText('Moved to Bimbo Oyedotun.').waitFor();
+  await page.getByRole('button',{name:'Move ₦187,000 to the main CEO account'}).click();await page.getByText('Moved to the main CEO account.').waitFor();
   assert.equal(state.writes.at(-1).operation,'move_to_me');assert.equal(state.writes.at(-1).payload.amount,'187000');ok();
   await page.getByRole('button',{name:'Record as paid into the bank'}).click();await page.getByRole('button',{name:'Save'}).click();await page.getByText('Recorded: paid into the bank.').waitFor();
   assert.equal(state.writes.at(-1).payload.source_account_id,'h1');ok();

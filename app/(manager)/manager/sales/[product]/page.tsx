@@ -289,7 +289,7 @@ function SaleForm({product}:{product:string}) {
       rows.push({ label: "Weight (kg)", value: form.kg + " kg" });
       rows.push({ label: "Price per kg", value: fmt(Number(form.amount_per_kg)) });
     } else {
-      const qtyLabel = eggBatchId ? "Whole eggs" : productKey === "cattle" ? "No. of Cattle" : productKey === "goat" ? "No. of Goats" : productKey === "chicken" ? "No. of Birds" : productKey === "pig" ? "No. of Pigs" : productKey === "turkey" ? "No. of Turkeys" : "Quantity";
+      const qtyLabel = eggBatchId ? "Whole eggs" : productKey === "cattle" ? "No. of Cattle" : productKey === "goat" ? "No. of Goats" : productKey === "ram" ? "No. of Sheep" : productKey === "chicken" ? "No. of Birds" : productKey === "pig" ? "No. of Pigs" : productKey === "turkey" ? "No. of Turkeys" : "Quantity";
       rows.push({ label: qtyLabel, value: form.quantity });
       rows.push({ label: "Price per unit", value: fmt(Number(form.unit_price)) });
     }
@@ -377,7 +377,7 @@ function SaleForm({product}:{product:string}) {
           <AlertTriangle className="h-7 w-7 text-amber-500" />
         </div>
         <p className="text-lg font-bold text-gray-900 mb-1">Day is Closed</p>
-        <p className="text-sm text-gray-500 mb-4">{form.date} is closed. {dirty?"Your sale draft stays on this device. Ask the MD/Owner to review the original sale date.":"Ask the MD/Owner if a dated entry needs review."}</p>
+        <p className="text-sm text-gray-500 mb-4">{form.date} is closed. {dirty?"Your sale draft stays on this device. Ask the CEO to review the original sale date.":"Ask the CEO if a dated entry needs review."}</p>
         <button onClick={() => router.push(returnLink.href)} className="px-5 py-2.5 rounded-xl text-sm font-semibold text-white" style={{ backgroundColor: "#1b4332" }}>
           {returnLink.label}
         </button>
@@ -460,7 +460,7 @@ function SaleForm({product}:{product:string}) {
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <label htmlFor="sale-quantity" className="text-sm font-semibold text-slate-700">
-                {eggsOnly||eggBatchId ? "Whole eggs sold *" : productKey === "cattle" ? "No. of Cattle *" : productKey === "goat" ? "No. of Goats *" : productKey === "chicken" ? "No. of Birds *" : productKey === "pig" ? "No. of Pigs *" : productKey === "turkey" ? "No. of Turkeys *" : "Quantity *"}
+                {eggsOnly||eggBatchId ? "Whole eggs sold *" : productKey === "cattle" ? "No. of Cattle *" : productKey === "goat" ? "No. of Goats *" : productKey === "ram" ? "No. of Sheep *" : productKey === "chicken" ? "No. of Birds *" : productKey === "pig" ? "No. of Pigs *" : productKey === "turkey" ? "No. of Turkeys *" : "Quantity *"}
               </label>
               <input id="sale-quantity" min={eggsOnly||eggBatchId?1:undefined} step={eggsOnly||eggBatchId?1:undefined} type="number" inputMode="numeric"
                 className="mt-1.5 w-full rounded-xl border border-gray-200 px-3.5 py-3 text-base focus:outline-none focus:border-gray-400"
@@ -468,7 +468,7 @@ function SaleForm({product}:{product:string}) {
             </div>
             <div>
               <label htmlFor="sale-price" className="text-sm font-semibold text-slate-700">
-                {eggsOnly||eggBatchId ? "Price per egg (₦) *" : productKey === "cattle" ? "Price per Head (₦) *" : productKey === "goat" ? "Price per Goat (₦) *" : productKey === "chicken" ? "Price per Bird (₦) *" : productKey === "pig" ? "Price per Pig (₦) *" : productKey === "turkey" ? "Price per Turkey (₦) *" : "Price per Unit (₦) *"}
+                {eggsOnly||eggBatchId ? "Price per egg (₦) *" : productKey === "cattle" ? "Price per Head (₦) *" : productKey === "goat" ? "Price per Goat (₦) *" : productKey === "ram" ? "Price per Sheep (₦) *" : productKey === "chicken" ? "Price per Bird (₦) *" : productKey === "pig" ? "Price per Pig (₦) *" : productKey === "turkey" ? "Price per Turkey (₦) *" : "Price per Unit (₦) *"}
               </label>
               <input id="sale-price" type="number" inputMode="numeric"
                 className="mt-1.5 w-full rounded-xl border border-gray-200 px-3.5 py-3 text-base focus:outline-none focus:border-gray-400"

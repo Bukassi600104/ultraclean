@@ -46,7 +46,7 @@ function StoreForm({asset,count,movement,operation,sales,onSaved}:{asset?:StoreA
   <label className="block text-sm font-medium">{operation==='count'?'Notes':'Reason'}<textarea className={field} maxLength={2000} required={operation!=='count'} value={draft.reason} onChange={e=>update('reason',e.target.value)}/></label>
   {operation==='correct_egg'&&<p className="text-xs text-slate-600">Enter the corrected whole-egg quantity. Enter 0 to reverse this entry. The original remains in history.</p>}
   {operation!=='settings'&&operation!=='decide_count'&&operation!=='correct_egg'&&<FarmPhotoPicker date={draft.date} batchId={operation==='count'?undefined:asset?.id} resource={operation==='count'?'farm_stock_counts':'farm_egg_movements'} value={draft.mediaIds} onChange={ids=>update('mediaIds',ids)} onBusyChange={setPhotoBusy}/>}
-  {operation==='count'&&<p className="text-xs text-slate-600">Your count will appear beside the recorded stock for the MD/Owner to review.</p>}{error&&<p role="alert" className="text-sm text-red-800">{error}</p>}<button type="submit" className={button+' w-full bg-emerald-900 text-white'}>{busy?'Saving…':'Save entry'}</button>
+  {operation==='count'&&<p className="text-xs text-slate-600">Your count will appear beside the recorded stock for the CEO to review.</p>}{error&&<p role="alert" className="text-sm text-red-800">{error}</p>}<button type="submit" className={button+' w-full bg-emerald-900 text-white'}>{busy?'Saving…':'Save entry'}</button>
  </fieldset></form>;
 }
 export function FarmStores({admin=false}:{admin?:boolean}){

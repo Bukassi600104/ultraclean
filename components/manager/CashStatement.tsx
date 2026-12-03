@@ -7,6 +7,7 @@ import type {CashStatementData,StatementMovement} from "@/lib/cash-statement";
 import {farmDateToday} from "@/lib/farm-products";
 import type {Business} from "@/lib/manager-period-types";
 import {formatExactCurrency} from "@/lib/money";
+import {displayParty} from "@/lib/record-display";
 
 const control="min-h-11 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm";
 const dayFormat=new Intl.DateTimeFormat("en-NG",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"});
@@ -142,7 +143,7 @@ export function CashStatement({business,initialFrom,initialTo,periodId,namedHold
               <div className="min-w-0">
                 <p className="font-semibold">{movementLabel(row)} · {bucketLabel(row.bucket)}</p>
                 <p className="text-slate-600">{dayLabel(row.date)}</p>
-                <p className="break-words text-slate-700">From {row.sender} to {row.recipient}</p>
+                <p className="break-words text-slate-700">From {displayParty(row.sender)} to {displayParty(row.recipient)}</p>
               </div>
               <div className="tabular-nums sm:text-right">
                 <p className="font-semibold">{row.amount.startsWith("-")?"− ":"+ "}{money(row.amount.replace(/^-/,""),row.currency)}</p>
@@ -157,7 +158,7 @@ export function CashStatement({business,initialFrom,initialTo,periodId,namedHold
           <ol className="divide-y rounded-lg border px-3">
             {data.dispatches.map(row=><li key={row.id} className="space-y-2 py-3 text-sm">
               <div className="flex flex-wrap items-start justify-between gap-2">
-                <div className="min-w-0"><p className="break-words font-semibold">From {row.sender} to {row.recipient}</p>
+                <div className="min-w-0"><p className="break-words font-semibold">From {displayParty(row.sender)} to {displayParty(row.recipient)}</p>
                   <p className="text-slate-600">{dayLabel(row.date)} · {bucketLabel(row.bucket)}</p></div>
                 <p className="rounded bg-slate-100 px-2 py-1 text-xs font-semibold">{dispatchLabels[row.status]}</p>
               </div>

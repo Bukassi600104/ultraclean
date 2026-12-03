@@ -53,10 +53,10 @@ export function CeoWallet() {
     {sending && <SendMoney key={JSON.stringify(sending)} data={data} preset={sending} onClose={() => setSending(null)} send={send} busy={busy} error={error} />}
 
     {data.handover_gaps.length > 0 && <section className="space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-4">
-      <h2 className="font-semibold text-amber-900">Cash from Procurement Manager does not match</h2>
+      <h2 className="font-semibold text-amber-900">Cash from Sales and Procurement does not match</h2>
       <ul className="space-y-1 text-sm text-amber-900">{data.handover_gaps.map(g => <li key={g.wallet_id}>{Number(g.difference) > 0
-        ? <>The Procurement Manager gave <b>{money(g.difference)}</b> to {g.owner_name} that {g.owner_name} has not recorded as received.</>
-        : <>{g.owner_name} recorded <b>{money(-Number(g.difference))}</b> more than the Procurement Manager recorded giving.</>}</li>)}</ul>
+        ? <>Sales and Procurement gave <b>{money(g.difference)}</b> to {g.owner_name} that {g.owner_name} has not recorded as received.</>
+        : <>{g.owner_name} recorded <b>{money(-Number(g.difference))}</b> more than Sales and Procurement recorded giving.</>}</li>)}</ul>
     </section>}
 
     <section className="space-y-2"><h2 className="text-lg font-semibold">Requests for money</h2>
@@ -68,7 +68,7 @@ export function CeoWallet() {
     </section>
 
     <section className="space-y-2"><h2 className="text-lg font-semibold">Wallets</h2>
-      {data.wallets.length === 0 ? <p className="text-sm text-slate-600">No wallets yet. A wallet starts when a farm manager or the Procurement Manager opens it, or when you send them money.</p> :
+      {data.wallets.length === 0 ? <p className="text-sm text-slate-600">No wallets yet. A wallet starts when a farm manager or Sales and Procurement opens it, or when you send them money.</p> :
       <ul className="space-y-2">{data.wallets.map(w => <li key={w.id} className="rounded-xl border bg-white">
         <button className="flex w-full flex-wrap items-center justify-between gap-2 p-4 text-left" aria-expanded={openWallet === w.id} onClick={() => setOpenWallet(openWallet === w.id ? null : w.id)}>
           <span><span className="font-semibold">{w.owner_name}</span> <span className="text-sm text-slate-600">· {roleLabel(w.owner_role)}{w.owner_suspended ? " · account suspended" : ""}{!w.onboarded ? " · not set up yet" : ""}</span>

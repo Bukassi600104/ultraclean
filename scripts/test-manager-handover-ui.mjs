@@ -27,7 +27,7 @@ try{
  await page.reload();await page.getByRole('checkbox',{name:/Catfish/}).waitFor();assert.equal(await page.getByRole('checkbox',{name:/Catfish/}).isChecked(),true);checks++;
  await page.getByRole('checkbox',{name:/Goat/}).click();await page.getByText('2 of 3 confirmed',{exact:true}).waitFor();await page.getByRole('button',{name:'Next step'}).click();
  assert.equal(await page.getByRole('checkbox').isDisabled(),true);assert.equal(await page.getByRole('button',{name:'Finish handover'}).isDisabled(),true);checks+=2;
- await page.getByRole('button',{name:'Cannot confirm',exact:true}).click();await page.getByText('Flagged for Bimbo to review',{exact:true}).waitFor();checks++;
+ await page.getByRole('button',{name:'Cannot confirm',exact:true}).click();await page.getByText('Flagged for the CEO to review',{exact:true}).waitFor();checks++;
  fish.quantity='39';fish.version='2'.repeat(32);fish.status='pending';feed.quantity='4';feed.version='2'.repeat(32);feed.status='pending';
  await page.reload();await page.getByRole('checkbox',{name:/Catfish/}).waitFor();assert.equal(await page.getByRole('checkbox',{name:/Catfish/}).isChecked(),false);assert.equal(await page.getByRole('checkbox',{name:/Goat/}).isChecked(),true);checks+=2;
  for(const width of[375,390,768,1440]){await page.setViewportSize({width,height:700});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);await page.screenshot({path:path.join(artifacts,'handover-'+width+'.png'),fullPage:true});checks++;}

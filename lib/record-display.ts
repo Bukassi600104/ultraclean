@@ -38,7 +38,13 @@ export function displayRecordValue(value: unknown): string {
 
 // Only use for system instructions. Names in original records and messages are attribution.
 export function displayRoleMessage(message: string): string {
-  return message.replace(/\bBimbo\b/g, (_, offset) => offset === 0 ? "The MD/Owner" : "the MD/Owner");
+  return message
+    .replace(/\b(?:the |The )?(?:Bimbo(?: Oyedotun)?\b|MD\/Owner)/g, (_, offset) => offset === 0 ? "The CEO" : "the CEO");
+}
+
+// Who sent or received money in a statement: the owner is shown as the CEO.
+export function displayParty(name: string): string {
+  return /^(?:MD\/Owner|Bimbo(?: Oyedotun)?)$/i.test(name.trim()) ? "CEO" : name;
 }
 
 export function isTechnicalMessage(message: string): boolean {

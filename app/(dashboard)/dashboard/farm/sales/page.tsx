@@ -122,6 +122,7 @@ export default function FarmSalesPage({searchParams={}}:{searchParams?:Record<st
               <SelectItem value="all">All products</SelectItem>
               <SelectItem value="catfish">Catfish</SelectItem>
               <SelectItem value="goat">Goat</SelectItem>
+              <SelectItem value="ram">Sheep / Ram</SelectItem>
               <SelectItem value="chicken">Chicken</SelectItem>
               <SelectItem value="eggs">Eggs</SelectItem>
               <SelectItem value="pig">Pig</SelectItem>

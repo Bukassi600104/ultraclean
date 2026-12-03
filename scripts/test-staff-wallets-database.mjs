@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {managerDatabase,ids,scalar,periodWrite} from '../tests/helpers/manager-db.mjs';
-// Farm wallets (farm managers and the Procurement Manager) on an isolated copy: balances, no going below zero, privacy, retries, handover check.
+// Farm wallets (farm managers and Sales and Procurement) on an isolated copy: balances, no going below zero, privacy, retries, handover check.
 const db=await managerDatabase();let checks=0;const eq=(a,b,m)=>{m?assert.deepEqual(a,b,m):assert.deepEqual(a,b);checks++};
 const wallet=(actor,op,payload,id=crypto.randomUUID())=>scalar(db,'select staff_wallet_write($1,$2,$3::jsonb,$4::uuid)',[actor,op,JSON.stringify(payload),id]);
 const read=(actor,payload={})=>scalar(db,'select staff_wallet_read($1,$2::jsonb)',[actor,JSON.stringify(payload)]);
@@ -21,7 +21,7 @@ try{
 
  // Procurement Manager login, created by Bimbo, with no personal name needed.
  await db.query('insert into auth.users(id) values($1)',[pm]);
- const pmProfile=await scalar(db,'select procurement_account_provision($1,$2,$3)',[ids.admin,pm,'']);eq(pmProfile.name,'Procurement Manager');eq(pmProfile.role,'procurement_manager');
+ const pmProfile=await scalar(db,'select procurement_account_provision($1,$2,$3)',[ids.admin,pm,'']);eq(pmProfile.name,'Sales and Procurement');eq(pmProfile.role,'procurement_manager');
  await rejects(()=>scalar(db,'select procurement_account_provision($1,$2,$3)',[manager,crypto.randomUUID(),'x']),'42501','Only Bimbo creates the login');
 
  // Onboarding: cash at hand, or nothing.

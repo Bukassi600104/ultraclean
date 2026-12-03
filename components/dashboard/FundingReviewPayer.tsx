@@ -44,7 +44,7 @@ export function FundingReviewPayer({business,expense,payer,bucket,onBucketChange
   </details>}
   {bucket==="owner"?<details open={!available.length} className="rounded-lg border p-3">
    <summary className="cursor-pointer font-medium">Payer missing?</summary>
-   <p className="mt-2">Check the transfer history first. For missing owner funding, choose who received it and enter the actual funding date. If you paid personally, choose “Me (MD/Owner)”. Supervisors confirm money they received in Funds.</p>
+   <p className="mt-2">Check the transfer history first. For missing owner funding, choose who received it and enter the actual funding date. If you paid personally, choose “Me (CEO)”. Supervisors confirm money they received in Funds.</p>
    <button type="button" className={action} onClick={onRecordFunding}>Record a missing transfer</button>
   </details>:<p className="text-slate-700">Check who received the customer payment on or before the expense date. Only confirmed sales money can cover this entry.</p>}
   <button type="button" className={action} onClick={refresh}>Refresh available funds</button>

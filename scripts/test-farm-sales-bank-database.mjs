@@ -60,9 +60,26 @@ try{
  eq(close.pending_expenses.map(p=>[p.amount,p.paid_to,p.manager]),[['4000','Engineer','Emmanuel']]);
  eq(close.unconfirmed_transfers.map(t=>t.amount),['35000']);
 
+ // Sales and Procurement only receives sale money and pays it into the bank; it sees only its own.
+ const sp='00000000-0000-4000-8000-000000000097';await db.query('insert into auth.users(id) values($1)',[sp]);
+ await scalar(db,'select procurement_account_provision($1,$2,$3)',[ids.admin,sp,'']);
+ eq((await read(sp)).holders,[],'Nothing held yet');
+ await sale(manager,30000,{type:'farm_destination',destination:'sales_and_procurement'},'2026-10-30');
+ let spHolders=(await read(sp)).holders;eq(spHolders.map(h=>[h.name,Number(h.balance)]),[['Sales and Procurement',30000]]);
+ eq((await read(sp)).closeout,null,'No CEO close-out list');
+ eq((await read(manager)).holders.some(h=>h.name==='Sales and Procurement'),false,'A manager does not see it');
+ await rejects(()=>write(sp,'deposit',{amount:'30000.01',date:'2026-10-30'}),'23514','No more than it holds');
+ await rejects(()=>write(sp,'deposit',{source_account_id:em.id,amount:'1',date:'2026-10-30'}),'42501','Not money held by someone else');
+ await rejects(()=>write(sp,'move_to_me',{amount:'1',date:'2026-10-30'}),'42501');
+ const spDep=crypto.randomUUID();
+ eq((await write(sp,'deposit',{amount:'30000',date:'2026-10-30',note:'Teller 12'},spDep)).status,'deposited');
+ eq((await write(sp,'deposit',{amount:'30000',date:'2026-10-30',note:'Teller 12'},spDep)).status,'deposited','A retry is not deposited twice');
+ eq(Number((await read(sp)).holders[0].balance),0);
+ eq(Number((await read(ids.admin)).holders.find(h=>h.is_bank).balance),54100,'The bank has it');
+
  // Nothing earlier was changed: every original posting is still there with the same amount, and every event balances.
  eq(await scalar(db,"select jsonb_agg(jsonb_build_array(id,amount) order by id)::text from operations_cash_postings where id in (select (value->>0)::uuid from jsonb_array_elements($1::jsonb))",[before]),before);
  eq(await scalar(db,"select count(*)::int from (select event_id from operations_cash_postings group by event_id having sum(amount)<>0) x"),0);
  await rejects(()=>read(ids.property),'42501');
- console.log(`PASS ${checks} sales money checks: manager and Bimbo bank deposits, no over-deposit or early deposit, retries, duplicate CEO holder moved, totals unchanged, statement by day, close-out list, history untouched`);
+ console.log(`PASS ${checks} sales money checks: manager, Sales and Procurement and CEO bank deposits, no over-deposit or early deposit, retries, duplicate CEO holder moved, totals unchanged, statement by day, close-out list, history untouched`);
 }finally{await db.close();}

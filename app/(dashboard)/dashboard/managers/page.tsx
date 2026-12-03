@@ -133,7 +133,7 @@ export default function ManagersPage() {
         setAddError(data.error || "Failed to create manager.");
         return;
       }
-      toast.success(isProcurementRole(addRole) && !addName.trim() ? "Procurement Manager account created" : `Manager account created for ${addName.split(" ")[0]}`);
+      toast.success(isProcurementRole(addRole) && !addName.trim() ? "Sales and Procurement account created" : `Manager account created for ${addName.split(" ")[0]}`);
       setShowAdd(false);
       setAddName("");
       setAddEmail("");
@@ -439,7 +439,7 @@ export default function ManagersPage() {
                 {addError}
               </div>
             )}
-            {isProcurementRole(addRole)&&<p className="text-xs text-slate-600">This login is shown as “Procurement Manager”. It opens only the Procurement wallet. No name or start date is needed.</p>}
+            {isProcurementRole(addRole)&&<p className="text-xs text-slate-600">This login is shown as “Sales and Procurement”. It opens only the Sales and Procurement wallet. No name or start date is needed.</p>}
             {!isProcurementRole(addRole)&&<div className="space-y-1.5">
               <Label htmlFor="m-name">Full Name</Label>
               <Input

@@ -1,4 +1,4 @@
-// Farm wallets (farm managers and the Procurement Manager): shared types and plain-language labels.
+// Farm wallets (farm managers and Sales and Procurement): shared types and plain-language labels.
 export type WalletKind = "opening" | "from_bimbo" | "from_procurement" | "to_manager" | "spent" | "correction" | "other";
 export type StaffWallet = {
   id: string; owner_id: string; owner_name: string; owner_role: string; owner_suspended: boolean; business: "farm"; currency: string;
@@ -18,15 +18,15 @@ export type WalletOperation = typeof walletOperations[number];
 /** Short titles: where the money came from or went to, readable at a glance. */
 export const walletKindLabel: Record<WalletKind, string> = {
   opening: "Cash at hand when the wallet started",
-  from_bimbo: "Money from Bimbo",
-  from_procurement: "Cash from Procurement Manager",
+  from_bimbo: "Money from the CEO",
+  from_procurement: "Cash from Sales and Procurement",
   to_manager: "Cash given to a manager",
   spent: "Spent",
   correction: "Correction",
   other: "Other",
 };
-export const requestStatusLabel: Record<WalletRequest["status"], string> = { open: "Waiting for Bimbo", sent: "Sent", declined: "Declined", cancelled: "Cancelled" };
-export const roleLabel = (role: string) => role === "procurement_manager" ? "Procurement Manager" : role === "manager" ? "Farm manager" : "Staff";
+export const requestStatusLabel: Record<WalletRequest["status"], string> = { open: "Waiting for the CEO", sent: "Sent", declined: "Declined", cancelled: "Cancelled" };
+export const roleLabel = (role: string) => role === "procurement_manager" ? "Sales and Procurement" : role === "manager" ? "Farm manager" : "Staff";
 export function money(value: string | number | null | undefined, currency = "NGN") {
   const n = Number(value ?? 0);
   const symbol = currency === "NGN" ? "₦" : currency === "CAD" ? "CA$" : currency === "USD" ? "$" : currency + " ";
@@ -43,4 +43,4 @@ export type CloseOut = {
   open_purchases: { id: string; date: string; total: string; supplier: string | null; description: string | null; status: string }[];
 };
 export type SalesMoneyData = { is_admin: boolean; from: string; to: string; holders: SalesHolder[]; entries: SalesEntry[]; closeout: CloseOut | null };
-export const salesKindLabel: Record<SalesEntry["kind"], string> = { sale: "Sale paid", deposit: "Paid into the bank", moved: "Moved to Bimbo Oyedotun", spent: "Spent from sales money", correction: "Correction", other: "Other" };
+export const salesKindLabel: Record<SalesEntry["kind"], string> = { sale: "Sale paid", deposit: "Paid into the bank", moved: "Moved to the main CEO account", spent: "Spent from sales money", correction: "Correction", other: "Other" };

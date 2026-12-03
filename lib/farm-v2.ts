@@ -30,7 +30,7 @@ export function farmErrorResponse(error: FarmWriteError) {
     "23502": "Complete the required fields before saving.",
     "23505": "This entry already exists. Refresh the records before trying again.",
   };
-  const fallback = status === 403 ? "You do not have permission to make this change. Please contact the MD/Owner."
+  const fallback = status === 403 ? "You do not have permission to make this change. Please contact the CEO."
     : status === 409 ? "This entry could not be saved. Refresh the record, check its details and try again."
     : "We could not save this entry. Check the details and try again.";
   const message = status === 500 || status === 503 ? "Farm operation unavailable. Please try again."

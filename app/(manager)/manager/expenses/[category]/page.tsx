@@ -181,7 +181,7 @@ export default function ExpenseCategoryPage() {
       const response=await submission.send(endpoint,[payload],{form,feedSource,delivery,deliveryDate,deliveryId,included,payer:payerChoice,batchId},requestId.current),result=await response.json();
       if(!response.ok)throw Error(result.error||"Unable to confirm this saved expense");
       requestId.current=null;setDirty(false);
-      if(response.status===202){setFundingNotice("Saved for the MD/Owner to confirm funding.");setShowSuccess(false);}
+      if(response.status===202){setFundingNotice("Saved for the CEO to confirm funding.");setShowSuccess(false);}
       else{
         const saved=Array.isArray(result.data)?result.data[0]:result.data||result,actual=Number(categoryKey==="feed"?saved?.cost:saved?.amount);
         if(!Number.isFinite(actual))throw Error("The saved response did not include the persisted cost. Check records before entering it again.");

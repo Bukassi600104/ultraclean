@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth";
 import { createServerClient } from "@/lib/supabase/server";
-import { isTechnicalMessage } from "@/lib/record-display";
+import { displayRoleMessage, isTechnicalMessage } from "@/lib/record-display";
 export const runtime = "nodejs";
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const body = z.object({
@@ -14,7 +14,7 @@ function failure(error: unknown) {
   const e = error as { code?: string; message?: string };
   const status = e.code === "42501" ? 403 : e.code === "P0002" ? 404 : ["23514", "23505", "40001"].includes(e.code || "") ? 409 : ["22023", "22P02", "22007", "22008"].includes(e.code || "") ? 400 : 503;
   const fallback = status === 503 ? "Sales money is unavailable. Please try again." : status === 403 ? "You cannot do this." : status === 409 ? "This was not saved. Refresh and check whether it was already recorded." : "Check the amount and date, then try again.";
-  return NextResponse.json({ error: status === 503 || !e.message || isTechnicalMessage(e.message) ? fallback : e.message, code: e.code }, { status, headers: { "Cache-Control": "private, no-store" } });
+  return NextResponse.json({ error: status === 503 || !e.message || isTechnicalMessage(e.message) ? fallback : displayRoleMessage(e.message), code: e.code }, { status, headers: { "Cache-Control": "private, no-store" } });
 }
 async function actor() {
   const profile = await getCurrentUser();

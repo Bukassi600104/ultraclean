@@ -10,7 +10,8 @@ $$;
 
 -- deposit: sales money a person holds is paid into the bank.
 --   A farm manager deposits only the sales cash he holds in his own active period.
---   Bimbo can record a deposit from any sales holder (for example old cash with a manager).
+--   Sales and Procurement deposits only the sale money paid to "Sales and Procurement".
+--   The CEO can record a deposit from any sales holder (for example old cash with a manager).
 -- move_to_me: Bimbo moves sales money recorded under another CEO login into her own (the duplicate CEO holder).
 create function public.farm_sales_money_write(p_actor uuid,p_operation text,p_payload jsonb,p_request_id uuid)
 returns jsonb language plpgsql security definer set search_path=public,pg_temp as $$
@@ -19,7 +20,7 @@ declare actor_row profiles;source operations_cash_accounts;target_id uuid;r mana
  saved_actor text:=current_setting('operations.actor',true);saved_period text:=current_setting('operations.period',true);
 begin
  select * into actor_row from profiles where id=p_actor and not suspended;
- if actor_row.id is null or actor_row.role not in ('admin','manager') then raise exception using errcode='42501',message='Only Bimbo or a farm manager can record this';end if;
+ if actor_row.id is null or actor_row.role not in ('admin','manager','procurement_manager') then raise exception using errcode='42501',message='Only the CEO, a farm manager or Sales and Procurement can record this';end if;
  if p_request_id is null or jsonb_typeof(p_payload) is distinct from 'object' or octet_length(p_payload::text)>20000 then raise exception using errcode='22023',message='Valid values and a retry identifier are required';end if;
  if p_operation not in ('deposit','move_to_me') then raise exception using errcode='22023',message='Choose what happened to the sales money';end if;
  if length(coalesce(p_payload->>'note',''))>2000 then raise exception using errcode='22023',message='Keep the note under 2,000 characters';end if;
@@ -31,11 +32,16 @@ begin
  if d is null or d>(now() at time zone 'Africa/Lagos')::date then raise exception using errcode='22023',message='Enter the actual date, no later than today';end if;
  if amount is null or amount<=0 or amount>9999999999999999.99 or scale(amount)>2 then raise exception using errcode='22023',message='Enter an amount of money, up to 2 decimal places';end if;
  if actor_row.role='manager' then
-  if p_operation<>'deposit' then raise exception using errcode='42501',message='Only Bimbo can do this';end if;
+  if p_operation<>'deposit' then raise exception using errcode='42501',message='Only the CEO can do this';end if;
   c:=manager_context(p_actor,'farm',null);period:=(c->>'periodId')::uuid;
   if c->>'status'<>'active' or period is null then raise exception using errcode='42501',message='Use your active farm work period';end if;
   select * into source from operations_cash_accounts where business='farm' and currency='NGN' and bucket='sales' and holder_type='manager' and period_id=period;
   if source.id is null or (p_payload->>'source_account_id' is not null and (p_payload->>'source_account_id')::uuid<>source.id) then raise exception using errcode='42501',message='You have no sales money recorded with you';end if;
+ elsif actor_row.role='procurement_manager' then
+  if p_operation<>'deposit' then raise exception using errcode='42501',message='Only the CEO can do this';end if;
+  select * into source from operations_cash_accounts where business='farm' and currency='NGN' and bucket='sales' and holder_type='custodian' and holder_ref='sales and procurement';
+  if source.id is null or (p_payload->>'source_account_id' is not null and (p_payload->>'source_account_id')::uuid<>source.id) then raise exception using errcode='42501',message='You have no sales money recorded with you';end if;
+  period:=null;
  else
   select * into source from operations_cash_accounts where id=(p_payload->>'source_account_id')::uuid;
   if source.id is null or (source.business,source.currency,source.bucket)<>('farm','NGN','sales') or source.holder_type in ('outside','awaiting') then raise exception using errcode='42501',message='Choose who holds the sales money';end if;
@@ -51,7 +57,7 @@ begin
  perform 1 from operations_cash_accounts where id in (source.id,target_id) order by id for update;
  if operations_private.cash_available(source.id,d)<amount then raise exception using errcode='23514',message='This is more than the sales money held on that date';end if;
  insert into operations_cash_events(id,business,currency,bucket,operation,cash_kind,amount,event_date,source_account_id,target_account_id,period_id,actor_id,notes,resource)
-  values(event_uuid,'farm','NGN','sales','handoff','handoff',amount,d,source.id,target_id,period,p_actor,coalesce(nullif(p_payload->>'note',''),case when p_operation='deposit' then 'Paid into the bank' else 'Moved to Bimbo Oyedotun' end),'farm_sales_money');
+  values(event_uuid,'farm','NGN','sales','handoff','handoff',amount,d,source.id,target_id,period,p_actor,coalesce(nullif(p_payload->>'note',''),case when p_operation='deposit' then 'Paid into the bank' else 'Moved to the main CEO account' end),'farm_sales_money');
  perform operations_private.cash_move(event_uuid,source.id,target_id,amount,d,null,null);
  if operations_private.cash_available(source.id,d)<0 then raise exception using errcode='23514',message='This is more than the sales money held on that date';end if;
  result:=jsonb_build_object('status',case when p_operation='deposit' then 'deposited' else 'moved' end,'event_id',event_uuid,'amount',amount::text);
@@ -66,12 +72,13 @@ returns jsonb language plpgsql stable security definer set search_path=public,pg
 declare actor_row profiles;is_admin boolean;own_period uuid;from_date date:=coalesce(p_from,'2000-01-01');to_date date:=coalesce(p_to,(now() at time zone 'Africa/Lagos')::date);result jsonb;
 begin
  select * into actor_row from profiles where id=p_actor and not suspended;
- if actor_row.id is null or actor_row.role not in ('admin','manager') then raise exception using errcode='42501',message='Only Bimbo or a farm manager can see this';end if;
+ if actor_row.id is null or actor_row.role not in ('admin','manager','procurement_manager') then raise exception using errcode='42501',message='Only the CEO, a farm manager or Sales and Procurement can see this';end if;
  is_admin:=actor_row.role='admin';
- if not is_admin then select id into own_period from manager_periods where manager_id=p_actor and business='farm' and mode='personal' and status='active' and ended_at is null order by starts_on desc limit 1;end if;
+ if actor_row.role='manager' then select id into own_period from manager_periods where manager_id=p_actor and business='farm' and mode='personal' and status='active' and ended_at is null order by starts_on desc limit 1;end if;
  with holders as (
   select a.* from operations_cash_accounts a where a.business='farm' and a.currency='NGN' and a.bucket='sales' and a.holder_type not in ('outside')
-   and (is_admin or (a.holder_type='manager' and a.period_id=own_period))
+   and (is_admin or (actor_row.role='manager' and a.holder_type='manager' and a.period_id=own_period)
+    or (actor_row.role='procurement_manager' and a.holder_type='custodian' and a.holder_ref='sales and procurement'))
  ), moves as (
   select e.id,e.event_date,e.recorded_at,e.operation,e.cash_kind,e.notes,e.resource,e.record_id,po.account_id,sum(po.amount) amount,src.holder_type src_type,tgt.holder_type tgt_type,tgt.name tgt_name,src.name src_name,actor.name actor_name
   from operations_cash_postings po join holders h on h.id=po.account_id join operations_cash_events e on e.id=po.event_id

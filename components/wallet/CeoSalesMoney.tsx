@@ -72,8 +72,8 @@ export function CloseOutList() {
 
     {otherCeo.map(h => <section key={h.id} className={card}>
       <h2 className="font-semibold">Sales money under a second CEO login: {money(h.balance)}</h2>
-      <p className="text-sm text-slate-600">These sales were recorded while signed in with another CEO login (“{h.name}”). Move the money to Bimbo Oyedotun so there is one CEO holder. Nothing earlier is changed; the move is logged.</p>
-      <button disabled={busy} className={"min-h-11 rounded-lg px-4 font-semibold disabled:opacity-50 " + primary} onClick={() => { const today = new Date(Date.now() + 3600_000).toISOString().slice(0, 10); void send("move_to_me", { source_account_id: h.id, amount: String(Number(h.balance)), date: today, note: "Second CEO login closed out" }, "Moved to Bimbo Oyedotun."); }}>Move {money(h.balance)} to Bimbo Oyedotun</button>
+      <p className="text-sm text-slate-600">These sales were recorded while signed in with another CEO login (“{h.name}”). Move the money to the main CEO account so there is one CEO holder. Nothing earlier is changed; the move is logged.</p>
+      <button disabled={busy} className={"min-h-11 rounded-lg px-4 font-semibold disabled:opacity-50 " + primary} onClick={() => { const today = new Date(Date.now() + 3600_000).toISOString().slice(0, 10); void send("move_to_me", { source_account_id: h.id, amount: String(Number(h.balance)), date: today, note: "Second CEO login closed out" }, "Moved to the main CEO account."); }}>Move {money(h.balance)} to the main CEO account</button>
     </section>)}
 
     {c.unconfirmed_transfers.length > 0 && <section className={card}>

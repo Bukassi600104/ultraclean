@@ -96,3 +96,6 @@ This file is updated after corrections or non-obvious decisions to prevent repea
 - Every new mortality movement requires a photo (wrapper check). Report-derived deaths skip it only via a transaction-local flag (`farm.report_deaths`) set by `farm_report_deaths_write`; patched with the precondition-checked DO-block pattern.
 - A wrapper that re-derives its payload (accept count: target = count + later movements) breaks the inner writer's retry fingerprint on a retry. Keep the wrapper's own receipt (`farm_accept_count_receipts`) and return it before recomputing.
 - Count-approval adjustments share `created_at` with their `farm_stock_count_decisions` row (same transaction); exclude them when summing "real" farm movements.
+
+## 3 Dec 2026: no personal names on screen
+- Correction from the user: screens and messages say "CEO", never Bimbo's name (and not "MD/Owner"). Write new database messages with "the CEO"; older live messages go through `displayRoleMessage`; statement parties through `displayParty`. Names in records (who wrote a report) stay as attribution.

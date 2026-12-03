@@ -68,7 +68,7 @@ function CloseDayDialog({ onConfirm, onCancel, loading }: { onConfirm: () => voi
           </div>
         </div>
         <DialogDescription className="text-sm text-gray-600 mb-5">
-          Once closed, managers cannot add or change records for this date. The MD/Owner can review correction requests.
+          Once closed, managers cannot add or change records for this date. The CEO can review correction requests.
         </DialogDescription>
         <div className="flex gap-2">
           <button onClick={onCancel} disabled={loading} className="min-h-11 flex-1 rounded-xl py-2.5 text-sm font-semibold border border-gray-200 text-gray-700">

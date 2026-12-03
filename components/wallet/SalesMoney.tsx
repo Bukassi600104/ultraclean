@@ -59,7 +59,7 @@ export function DepositForm({ max, sourceId, onDone, send, busy, error, title = 
   </form>;
 }
 
-/** Farm manager: the sales cash he is holding, and a button to record paying it into the bank. */
+/** Farm manager or Sales and Procurement: the sales cash they are holding, and a button to record paying it into the bank. */
 export function ManagerSalesCash() {
   const { data, load } = useSalesMoney();
   const { send, busy, error, notice } = useSalesMoneyAction(load);

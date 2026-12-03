@@ -1,6 +1,6 @@
 "use client";
-// The farm wallet screen, for farm managers and the Procurement Manager. Property and content have no wallet.
-// Only the signed-in person's own wallet is shown. Money requests go to Bimbo only.
+// The farm wallet screen, for farm managers and Sales and Procurement. Property and content have no wallet.
+// Only the signed-in person's own wallet is shown. Money requests go to the CEO only.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { lagosToday, money, requestStatusLabel, walletKindLabel, type WalletData, type WalletEntry, type WalletOperation } from "@/lib/staff-wallet";
 
@@ -117,15 +117,15 @@ export function StaffWalletPanel({ role, tone = "farm" }: { role: "manager" | "p
     {error && !form && <p role="alert" className="text-sm text-red-700">{error}</p>}
 
     {!form && <div className="grid gap-2 sm:grid-cols-2">
-      {role === "manager" && <button onClick={() => open("receive")} className="min-h-11 rounded-lg border bg-white px-4 font-semibold">Cash received from Procurement Manager</button>}
+      {role === "manager" && <button onClick={() => open("receive")} className="min-h-11 rounded-lg border bg-white px-4 font-semibold">Cash received from Sales and Procurement</button>}
       {role === "procurement_manager" && <button disabled={empty} onClick={() => open("give")} className="min-h-11 rounded-lg border bg-white px-4 font-semibold disabled:cursor-not-allowed disabled:opacity-40">Gave cash to a manager</button>}
       {canSpend && <button disabled={empty} onClick={() => open("spend")} className="min-h-11 rounded-lg border bg-white px-4 font-semibold disabled:cursor-not-allowed disabled:opacity-40">Record money spent</button>}
       <button onClick={() => open("request")} className={"min-h-11 rounded-lg px-4 font-semibold " + (empty ? t.button : "border bg-white")}>Request funds</button>
     </div>}
     {!canSpend && !form && <p className="text-xs text-slate-600">Expenses you record are paid from this wallet automatically.</p>}
 
-    {form === "request" && <Section title="Request funds from Bimbo"><form className="space-y-3" onSubmit={submit("request", { amount, note }, "Your request was sent to Bimbo.")}>{amountField}{noteField("What is it for?")}{error && <p role="alert" className="text-sm text-red-700">{error}</p>}{actions("Send request")}</form></Section>}
-    {form === "receive" && <Section title="Cash received from Procurement Manager"><form className="space-y-3" onSubmit={submit("receive_handover", { amount, date, note }, "Cash received is recorded.")}>{amountField}{dateField}{noteField()}{error && <p role="alert" className="text-sm text-red-700">{error}</p>}{actions("Save")}</form></Section>}
+    {form === "request" && <Section title="Request funds from the CEO"><form className="space-y-3" onSubmit={submit("request", { amount, note }, "Your request was sent to the CEO.")}>{amountField}{noteField("What is it for?")}{error && <p role="alert" className="text-sm text-red-700">{error}</p>}{actions("Send request")}</form></Section>}
+    {form === "receive" && <Section title="Cash received from Sales and Procurement"><form className="space-y-3" onSubmit={submit("receive_handover", { amount, date, note }, "Cash received is recorded.")}>{amountField}{dateField}{noteField()}{error && <p role="alert" className="text-sm text-red-700">{error}</p>}{actions("Save")}</form></Section>}
     {form === "give" && <Section title="Gave cash to a manager"><form className="space-y-3" onSubmit={submit("give", { owner_id: target, amount, date, note }, "Cash given is recorded.")}>
       <label className="block text-sm font-medium">Manager<select required className={field} value={target} onChange={e => setTarget(e.target.value)}><option value="">Choose the manager</option>{data.managers.map(m => <option key={m.owner_id} value={m.owner_id}>{m.name}</option>)}</select></label>
       {amountField}{dateField}{noteField()}{error && <p role="alert" className="text-sm text-red-700">{error}</p>}{actions("Save")}</form></Section>}

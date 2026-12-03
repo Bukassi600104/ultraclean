@@ -19,7 +19,7 @@ export async function getFarmFinance(scope: { date: string; from?: string; to?: 
    if (error) throw error; rows.push(...((data ?? []) as unknown as FinancialRow[])); if (!data || data.length < 500) return rows;
   }
  }
- // Money the Procurement Manager spent from his wallet is a farm expense too. It is paid from
+ // Money Sales and Procurement spent from his wallet is a farm expense too. It is paid from
  // money Bimbo sent, which is already counted as farm funding. Shown only in whole-farm views.
  async function procurementSpends(): Promise<FinancialRow[]> {
   if(manager&&manager.mode!=="admin_all"&&manager.periodId)return [];
@@ -28,7 +28,7 @@ export async function getFarmFinance(scope: { date: string; from?: string; to?: 
    const { data, error } = await supabase!.from("staff_wallet_spends").select("spend_date,amount::text").lte("spend_date", maxDate).order("id").range(offset, offset + 499);
    // Before the wallet tables exist (code released ahead of the database), there is nothing to add.
    if (error) { if (["42P01","PGRST205"].includes(String(error.code))) return rows; throw error; }
-   rows.push(...((data ?? []) as unknown as {spend_date:string;amount:string}[]).map(r=>({date:r.spend_date,amount:r.amount,category:"Procurement Manager",expense_source:null})));
+   rows.push(...((data ?? []) as unknown as {spend_date:string;amount:string}[]).map(r=>({date:r.spend_date,amount:r.amount,category:"Sales and Procurement",expense_source:null})));
    if (!data || data.length < 500) return rows;
   }
  }

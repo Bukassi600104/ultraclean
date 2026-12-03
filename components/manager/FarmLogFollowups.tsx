@@ -146,7 +146,7 @@ function Inbox({prefix, online}: {prefix: string; online: boolean}) {
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Daily Log follow-ups</DialogTitle>
-          <DialogDescription>Messages from the MD/Owner about your Daily Logs.</DialogDescription>
+          <DialogDescription>Messages from the CEO about your Daily Logs.</DialogDescription>
         </DialogHeader>
         {!online && <p role="status" className="text-sm text-amber-800">Offline. Reconnect to see updates and mark work done.</p>}
         {online && readError && <div role="alert" className="text-sm text-amber-900">{readError} <button type="button" className={smallButton} onClick={() => setRetry(n => n + 1)}>Try again</button></div>}

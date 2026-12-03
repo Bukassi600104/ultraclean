@@ -56,7 +56,7 @@ begin
  if r.id is null or r.status<>'submitted' or r.sections->'template_version' is distinct from '3'::jsonb then
   raise exception using errcode='P0002',message='Daily report not found';end if;
  if not is_admin and r.manager_id is distinct from p_actor then
-  raise exception using errcode='42501',message='Only the manager who wrote this report, or Bimbo, can add its deaths';end if;
+  raise exception using errcode='42501',message='Only the manager who wrote this report, or the CEO, can add its deaths';end if;
  v_area:=r.sections->>'area';
  v_deaths:=case when jsonb_typeof(r.sections->'observations'->'deaths')='number' then (r.sections->'observations'->>'deaths')::numeric end;
  if v_deaths is null or v_deaths<=0 or v_deaths<>trunc(v_deaths) then raise exception using errcode='23514',message='This report has no deaths to add';end if;
@@ -122,7 +122,7 @@ returns jsonb language plpgsql security definer set search_path=public,pg_temp a
 declare s farm_inventory;receipt farm_accept_count_receipts;fp text;result jsonb;count_date date;counted numeric;after_count numeric;target numeric;today date;observed jsonb;decided jsonb;note text;
 begin
  if not exists(select 1 from profiles where id=p_actor and role='admin' and not suspended) then
-  raise exception using errcode='42501',message='Only Bimbo can accept a count';end if;
+  raise exception using errcode='42501',message='Only the CEO can accept a count';end if;
  if p_request is null or jsonb_typeof(p_payload) is distinct from 'object' then raise exception using errcode='22023',message='Count details required';end if;
  fp:=md5(p_payload::text);
  perform pg_advisory_xact_lock(hashtextextended('primefield-v2-writes',0));

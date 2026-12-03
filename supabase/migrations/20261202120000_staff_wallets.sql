@@ -1,8 +1,8 @@
--- Farm wallets: one wallet per farm manager and for the Procurement Manager, on the existing cash ledger.
+-- Farm wallets: one wallet per farm manager and for Sales and Procurement, on the existing cash ledger.
 -- Farm only: property and content staff have no wallet.
 -- Additive only. No existing record, balance, account or posting is changed or moved.
 -- Wallets start fresh (opening cash is declared by the holder; older balances stay as history).
--- Adds the Procurement Manager role. Rollback: keep the tables and events (append-only history).
+-- Adds Sales and Procurement role. Rollback: keep the tables and events (append-only history).
 begin;
 
 -- 1. Procurement Manager role (same additive pattern as the support roles).
@@ -155,7 +155,7 @@ begin
   result:=jsonb_build_object('status','ready','wallet_id',w.id,'opening_amount',amount::text);
 
  elsif p_operation='send' then
-  if actor_row.role<>'admin' then raise exception using errcode='42501',message='Only Bimbo can send money to a wallet';end if;
+  if actor_row.role<>'admin' then raise exception using errcode='42501',message='Only the CEO can send money to a wallet';end if;
   select * into target_wallet from staff_wallets where id=(p_payload->>'wallet_id')::uuid;
   if target_wallet.id is null then
    business_name:=coalesce(p_payload->>'business','');currency_name:=case when business_name='farm' then 'NGN' else coalesce(nullif(p_payload->>'currency',''),'NGN') end;
@@ -172,7 +172,7 @@ begin
    perform set_config('operations.actor',p_actor::text,true);perform set_config('operations.period','',true);
   end if;
   insert into operations_cash_events(id,business,currency,bucket,operation,cash_kind,amount,event_date,source_account_id,target_account_id,actor_id,notes,fund_transfer_id,resource,record_id)
-   values(event_uuid,target_wallet.business,target_wallet.currency,'owner','fund','fund',amount,d,source_id,target_wallet.account_id,p_actor,coalesce(nullif(p_payload->>'note',''),'Sent by Bimbo'),(fund->>'id')::uuid,'staff_wallets',target_wallet.id);
+   values(event_uuid,target_wallet.business,target_wallet.currency,'owner','fund','fund',amount,d,source_id,target_wallet.account_id,p_actor,coalesce(nullif(p_payload->>'note',''),'Sent by the CEO'),(fund->>'id')::uuid,'staff_wallets',target_wallet.id);
   perform operations_private.cash_move(event_uuid,source_id,target_wallet.account_id,amount,d,event_uuid,null);
   if p_payload->>'request_id' is not null then
    update staff_wallet_requests set status='sent',decided_by=p_actor,decided_at=now(),event_id=event_uuid where id=(p_payload->>'request_id')::uuid and wallet_id=target_wallet.id and status='open' returning * into req;
@@ -185,7 +185,7 @@ begin
   if w.id is null or w.onboarded_at is null then raise exception using errcode='42501',message='Set up your wallet first';end if;
   perform pg_advisory_xact_lock(hashtextextended('operations-cash:'||w.business||':'||w.currency||':owner',0));
   if p_operation='give' then
-   if actor_row.role<>'procurement_manager' then raise exception using errcode='42501',message='Only the Procurement Manager records money given to a manager';end if;
+   if actor_row.role<>'procurement_manager' then raise exception using errcode='42501',message='Only Sales and Procurement records money given to a manager';end if;
    select * into target_wallet from staff_wallets where id=(p_payload->>'wallet_id')::uuid and business=w.business and currency=w.currency and owner_id<>p_actor;
    if target_wallet.id is null then
     target_wallet:=operations_private.wallet_open(p_actor,(p_payload->>'owner_id')::uuid,w.business,w.currency);
@@ -198,10 +198,10 @@ begin
    perform operations_private.cash_move(event_uuid,w.account_id,target_id,amount,d,null,null);
    result:=jsonb_build_object('status','given','event_id',event_uuid,'amount',amount::text);
   elsif p_operation='receive_handover' then
-   if actor_row.role<>'manager' then raise exception using errcode='42501',message='Only a farm manager records cash received from the Procurement Manager';end if;
+   if actor_row.role<>'manager' then raise exception using errcode='42501',message='Only a farm manager records cash received from Sales and Procurement';end if;
    source_id:=operations_private.cash_account(p_actor,w.business,w.currency,'owner','outside','handover:'||w.id,'Cash handed to '||coalesce(actor_row.name,'manager'));
    insert into operations_cash_events(id,business,currency,bucket,operation,cash_kind,amount,event_date,source_account_id,target_account_id,actor_id,notes,resource,record_id)
-    values(event_uuid,w.business,w.currency,'owner','fund','fund',amount,d,source_id,w.account_id,p_actor,coalesce(nullif(p_payload->>'note',''),'Received from the Procurement Manager'),'staff_wallets',w.id);
+    values(event_uuid,w.business,w.currency,'owner','fund','fund',amount,d,source_id,w.account_id,p_actor,coalesce(nullif(p_payload->>'note',''),'Received from Sales and Procurement'),'staff_wallets',w.id);
    perform operations_private.cash_move(event_uuid,source_id,w.account_id,amount,d,event_uuid,null);
    result:=jsonb_build_object('status','received','event_id',event_uuid,'amount',amount::text);
   else
@@ -224,7 +224,7 @@ begin
   w:=operations_private.wallet_open(p_actor,p_actor,business_name,case when business_name='farm' then 'NGN' else coalesce(nullif(p_payload->>'currency',''),'NGN') end);
   amount:=(p_payload->>'amount')::numeric;
   if amount is null or amount<=0 or scale(amount)>2 or amount>9999999999999999.99 then raise exception using errcode='22023',message='Enter the amount you need';end if;
-  if (select count(*) from staff_wallet_requests where wallet_id=w.id and status='open')>=5 then raise exception using errcode='23514',message='You already have 5 open requests. Wait for Bimbo to answer them';end if;
+  if (select count(*) from staff_wallet_requests where wallet_id=w.id and status='open')>=5 then raise exception using errcode='23514',message='You already have 5 open requests. Wait for the CEO to answer them';end if;
   insert into staff_wallet_requests(wallet_id,amount,note,created_by) values(w.id,amount,nullif(p_payload->>'note',''),p_actor) returning * into req;
   result:=jsonb_build_object('status','requested','request_id',req.id,'amount',amount::text);
 
@@ -232,7 +232,7 @@ begin
   select * into req from staff_wallet_requests where id=(p_payload->>'request_id')::uuid for update;
   if req.id is null then raise exception using errcode='P0002',message='Request not found';end if;
   if p_operation='cancel_request' and req.created_by<>p_actor then raise exception using errcode='42501',message='Only the person who asked can cancel this request';end if;
-  if p_operation='decline_request' and actor_row.role<>'admin' then raise exception using errcode='42501',message='Only Bimbo can decline a request';end if;
+  if p_operation='decline_request' and actor_row.role<>'admin' then raise exception using errcode='42501',message='Only the CEO can decline a request';end if;
   if req.status<>'open' then raise exception using errcode='40001',message='This request was already answered. Refresh the wallet';end if;
   update staff_wallet_requests set status=case p_operation when 'cancel_request' then 'cancelled' else 'declined' end,decided_by=p_actor,decided_at=now(),decision_note=nullif(p_payload->>'note','') where id=req.id;
   result:=jsonb_build_object('status',case p_operation when 'cancel_request' then 'cancelled' else 'declined' end,'request_id',req.id);
@@ -294,7 +294,7 @@ begin
    from entries e where e.event_date between from_date and to_date),'[]'),
   'requests',coalesce((select jsonb_agg(jsonb_build_object('id',q.id,'wallet_id',q.wallet_id,'owner_name',w.owner_name,'amount',q.amount::text,'note',q.note,'status',q.status,'created_at',q.created_at,'decided_at',q.decided_at,'decision_note',q.decision_note) order by q.created_at desc)
    from staff_wallet_requests q join wallets w on w.id=q.wallet_id where q.status='open' or q.created_at>=now()-interval '60 days'),'[]'),
-  -- Cash the Procurement Manager handed over that the manager has not recorded (or the reverse).
+  -- Cash Sales and Procurement handed over that the manager has not recorded (or the reverse).
   'handover_gaps',case when is_admin then coalesce((select jsonb_agg(jsonb_build_object('wallet_id',w.id,'owner_name',w.owner_name,'difference',b.balance::text))
    from wallets w join lateral (select coalesce(sum(po.amount),0) balance from operations_cash_accounts a join operations_cash_postings po on po.account_id=a.id where a.holder_type='outside' and a.holder_ref='handover:'||w.id) b on true where b.balance<>0),'[]') else '[]'::jsonb end,
   'managers',case when actor_row.role='procurement_manager' then coalesce((select jsonb_agg(jsonb_build_object('owner_id',p.id,'name',coalesce(p.name,'Farm manager')) order by p.name) from profiles p where p.role='manager' and not p.suspended),'[]') else '[]'::jsonb end,
@@ -309,7 +309,7 @@ declare saved profiles;
 begin
  if not exists(select 1 from profiles where id=p_actor and role='admin' and not suspended) or p_id=p_actor then raise exception using errcode='42501',message='CEO access required';end if;
  if exists(select 1 from profiles where id=p_id and role<>'procurement_manager') then raise exception using errcode='23514',message='This login already belongs to another account';end if;
- insert into profiles(id,role,name,suspended) values(p_id,'procurement_manager',coalesce(nullif(trim(p_name),''),'Procurement Manager'),false)
+ insert into profiles(id,role,name,suspended) values(p_id,'procurement_manager',coalesce(nullif(trim(p_name),''),'Sales and Procurement'),false)
   on conflict(id) do update set role='procurement_manager',name=excluded.name,suspended=false returning * into saved;
  perform operations_private.wallet_open(p_actor,p_id,'farm','NGN');
  return to_jsonb(saved);

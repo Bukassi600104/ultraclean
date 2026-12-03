@@ -60,7 +60,7 @@ export default function LoginPage() {
     const identity=await loadAuthIdentity(supabase);
     if(identity.error||!identity.user||!identity.profile)throw Error('Your sign-in could not be verified. Please retry.');
     const {profile}=identity;
-    if(profile.suspended)throw Error('This account is unavailable. Contact the MD/Owner.');
+    if(profile.suspended)throw Error('This account is unavailable. Contact the CEO.');
     if (window.location.hostname.toLowerCase().startsWith("leads.")) {
       if (profile.role !== "admin") {
         setError("Sign in with your CEO account to open this dashboard.");
