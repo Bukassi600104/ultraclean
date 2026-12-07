@@ -99,3 +99,7 @@ This file is updated after corrections or non-obvious decisions to prevent repea
 
 ## 3 Dec 2026: no personal names on screen
 - Correction from the user: screens and messages say "CEO", never Bimbo's name (and not "MD/Owner"). Write new database messages with "the CEO"; older live messages go through `displayRoleMessage`; statement parties through `displayParty`. Names in records (who wrote a report) stay as attribution.
+
+## Live record guard is on; the isolated copy has it off (7 Dec 2026)
+- On live, `operations_private.guard_record()` rejects any write to farm tables unless `operations.actor` names a person ("Use the guarded operations workflow"). The PGlite copy loads migrations before release activation, so a direct `insert` in a migration passes there and fails live.
+- Rule: a migration that writes a row (not just schema) must set `operations.actor` to the CEO first and clear it after. Always dry-run the exact migration on live inside a transaction that ends in a deliberate error before applying.

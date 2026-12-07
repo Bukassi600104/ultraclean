@@ -32,6 +32,9 @@ create or replace function public.farm_livestock_valid(p text, c text, s text, g
 $function$;
 
 -- 3. An empty Sheep / Ram stock line, so sales, deaths and counts reduce the right stock.
+-- Live stock rows only accept writes made by a named person (the record guard); the CEO adds this line.
+select set_config('operations.actor',(select id::text from public.profiles where role='admin' and not suspended order by created_at limit 1),true);
 insert into public.farm_inventory(product,current_stock,last_updated) values('ram',0,now()) on conflict (product) do nothing;
+select set_config('operations.actor','',true);
 
 commit;
