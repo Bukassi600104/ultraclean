@@ -1,5 +1,5 @@
 import type { FarmInventoryTransaction } from '@/types';
-import { mortalityByProduct } from './farm-inventory';
+import { activeMortality, inventoryTransactionDay, mortalityByProduct } from './farm-inventory';
 import { farmProductLabel } from './farm-products';
 import type { PerformanceSource } from './farm-batch-performance';
 import type { StoreData } from './farm-stock-counts';
@@ -7,7 +7,7 @@ import type { PurchaseData } from './farm-purchases';
 import type { ManagerReportData, ReportRow } from './manager-reports';
 import { sumMoney } from './money';
 import { displayRecordValue } from './record-display';
-import { areaTitle, reportArea } from './farm-report-areas';
+import { areaTitle, isAreaSections, reportArea } from './farm-report-areas';
 import { feedStockLabel, feedStockLabelFromText } from './farm-feed-groups';
 
 type DailyCount = { quantity: number; date: string; parts: { label: string; quantity: number; date: string; reportId: string }[] };
@@ -104,10 +104,36 @@ export function farmOverview({ report, stores, purchases, currentPerformance, to
     const label=feedStockLabel(displayRecordValue(row.feed_type),row.feed_source?displayRecordValue(row.feed_source):null);
     if(!feedByType.has(label.toLowerCase()))feedByType.set(label.toLowerCase(),{label,amount:null,unit:'bags',usableKg:null});
   }
-  const feed=Array.from(feedByType.values()).sort((a,b)=>a.label.localeCompare(b.label));
+  // Bags opened for feeding in the selected period, by feed type. The bags in store only fall when a bag is recorded as opened.
+  const fedByType=new Map<string,number>();
+  const stockLabels=new Map((report.records.farm_feed_stock||[]).map(row=>[String(row.id),feedStockLabel(displayRecordValue(row.feed_type),row.feed_source?displayRecordValue(row.feed_source):null)]));
+  for(const row of report.records.farm_feed_stock_movements||[]){
+    const day=String(row.movement_date||''),bags=-Number(row.bags_delta),label=stockLabels.get(String(row.stock_id));
+    if(row.movement_type!=='use'||!label||!day||day<report.from||day>report.to||day>today||!Number.isFinite(bags)||bags<=0)continue;
+    const key=label.toLowerCase();
+    if(!feedByType.has(key))feedByType.set(key,{label,amount:null,unit:'bags',usableKg:null});
+    fedByType.set(key,(fedByType.get(key)??0)+bags);
+  }
+  const feed=Array.from(feedByType.values()).map(f=>({...f,fedBags:fedByType.get(f.label.toLowerCase())??0})).sort((a,b)=>a.label.localeCompare(b.label));
+  const feedUsed=feed.reduce((n,f)=>n+f.fedBags,0);
   const movements = (report.records.farm_inventory_transactions || []) as unknown as FarmInventoryTransaction[];
   const mortality = mortalityByProduct(movements, report);
-  const deathsOnEndDate = mortalityByProduct(movements, {from: report.to, to: report.to}).total;
+  // Deaths per day: the larger of the deaths recorded in stock and the deaths written in that day's
+  // submitted daily reports, so a death written in a report counts once, whether or not it was added to stock.
+  const reportedDeaths = new Map<string, number>();
+  for (const r of report.records.farm_daily_reports || []) {
+    const day = String(r.report_date || ''), deaths = isAreaSections(r.sections) ? r.sections.observations?.deaths : null;
+    if (r.status !== 'submitted' || r.voided_at || !day || day < report.from || day > report.to || typeof deaths !== 'number' || !(deaths > 0)) continue;
+    reportedDeaths.set(day, (reportedDeaths.get(day) ?? 0) + deaths);
+  }
+  const recordedDeaths = (day: string) => mortalityByProduct(movements, {from: day, to: day}).total;
+  const deathDays = new Set([...Array.from(reportedDeaths.keys()), ...activeMortality(movements).map(inventoryTransactionDay).filter((d): d is string => !!d && d >= report.from && d <= report.to)]);
+  const deathsOn = (day: string) => Math.max(recordedDeaths(day), reportedDeaths.get(day) ?? 0);
+  const deathsInPeriod = Array.from(deathDays).reduce((total, day) => total + deathsOn(day), 0);
+  const deathsOnEndDate = deathsOn(report.to);
+  // Costs the managers recorded that wait for the CEO to confirm funding are not in the posted expenses yet.
+  // They stay open until confirmed, so every one dated up to the end of the view is shown, including earlier ones.
+  const awaitingFunding = (report.cash?.pending_expenses || []).filter(e => e.status === 'pending' && e.activity_date <= report.to);
   const orders: (PurchaseData['purchases'][number] & { request_id?: string })[] = purchases.purchases;
   const linked = new Set(orders.map(p => p.request_id));
   const requests = (report.decisions.operational_requests || []).filter(r => r.status === 'pending' && !linked.has(String(r.id)));
@@ -128,8 +154,8 @@ export function farmOverview({ report, stores, purchases, currentPerformance, to
   const animalStock = produce.filter(p => ['fish', 'animals', 'birds'].includes(p.unit));
   const stockTotal = animalStock.some(p => p.amount != null) ? animalStock.reduce((n, p) => n + Number(p.amount ?? 0), 0) : null;
   return {
-    from: report.from, to: report.to, today, produce, stockTotal, livestockCount, pondCounts, feed, feedTypesComplete:newerFeed!==null, mortality, deathsOnEndDate, sales: report.farm.revenue, collected: report.farm.collections,
-    expenses: report.farm.total_expenses, funds: report.farm.closing_balance, debt: owed,
+    from: report.from, to: report.to, today, produce, stockTotal, livestockCount, pondCounts, feed, feedUsed, feedTypesComplete:newerFeed!==null, mortality, deathsOnEndDate, deathsInPeriod, sales: report.farm.revenue, collected: report.farm.collections,
+    expenses: report.farm.total_expenses, expensesAwaitingFunding: sumMoney(awaitingFunding.map(e => e.amount)), expensesAwaitingFundingCount: awaitingFunding.length, funds: report.farm.closing_balance, debt: owed,
     requestCount: requests.length, purchaseCount: pending.length, purchaseAmount: sumMoney(pending.map(p => p.total_exact)),
     todayReportsAvailable: dailyReports !== null, dailyReports: (dailyReports || []).filter(r => r.status === 'submitted' && r.report_date === today)
       .map(r => {

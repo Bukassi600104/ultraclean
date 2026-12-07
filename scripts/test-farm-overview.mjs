@@ -34,7 +34,7 @@ try {
   assert.deepEqual((await personal.json()).overview.produce,[]);
   assert.equal((await request('?period_id='+old)).status,403);
   actor=ids.admin;
-  const whole=await (await request()).json();assert.deepEqual(whole.overview.produce.map(p=>[p.label,p.amount]),[['Catfish',150],['Goat',3]]);
+  const whole=await (await request()).json();assert.deepEqual(whole.overview.produce.map(p=>[p.label,p.amount]),[['Catfish',150],['Goat',3],['Sheep / Ram',0]]);
   assert.equal(whole.overview.sales,0);assert.equal(whole.overview.debt,'0');assert.deepEqual(Object.keys(whole).sort(),['alerts','overview']);
   const {farmOverview}=load('lib/farm-overview.ts'),{summarizeManagerSnapshot}=load('lib/manager-reports.ts');
   const stock=await scalar(db,sql,[ids.admin,null,today]),report=summarizeManagerSnapshot(stock.report);
@@ -74,6 +74,20 @@ try {
   const historicalReport={...report,from:earlier,to:today,records:{...report.records,farm_inventory_transactions:[{id:'legacy',product:'turkey',date:earlier,action:'mortality',quantity:4}]}};
   const historicalView=farmOverview({...stock,report:historicalReport,today,owed:'0',dailyReports:[]});
   assert.equal(historicalView.deathsOnEndDate,0);assert.equal(historicalView.mortality.total,4);
+  // Deaths written in daily reports count once per day: the larger of the reported and the recorded deaths.
+  const reportDeaths=(id,day,deaths,status='submitted')=>({id,report_date:day,status,sections:{template_version:3,area:'goats',observations:{deaths}}});
+  const deathsView=farmOverview({...stock,report:{...historicalReport,records:{...historicalReport.records,
+    farm_daily_reports:[reportDeaths('r1',earlier,2),reportDeaths('r2',today,3),reportDeaths('r3',today,1),reportDeaths('draft',today,9,'draft')]}},today,owed:'0',dailyReports:[]});
+  assert.equal(deathsView.deathsOnEndDate,4,'Report deaths show when not added to stock');
+  assert.equal(deathsView.deathsInPeriod,8,'Recorded 4 beats reported 2 earlier; 4 reported today; drafts ignored');
+  assert.equal(deathsView.mortality.total,4,'The stock mortality list is unchanged');
+  // Expenses waiting for the CEO to confirm funding are shown, not hidden.
+  const fundingView=farmOverview({...stock,report:{...report,cash:{...report.cash,pending_expenses:[{id:'p1',status:'pending',amount:'1200.50',activity_date:today},{id:'p2',status:'posted',amount:'99',activity_date:today},{id:'p3',status:'pending',amount:'7',activity_date:'2000-01-01'},{id:'p4',status:'pending',amount:'50',activity_date:'2999-01-01'}]}},today,owed:'0',dailyReports:[]});
+  assert.equal(fundingView.expensesAwaitingFunding,'1207.50','Earlier unconfirmed costs stay visible; posted ones do not');assert.equal(fundingView.expensesAwaitingFundingCount,2);
+  // Bags opened for feeding in the period, by feed type.
+  const feedView=farmOverview({...stock,report:{...report,records:{...report.records,farm_feed_stock:[{id:'fs',feed_type:'fish',feed_source:'local'}],
+    farm_feed_stock_movements:[{stock_id:'fs',movement_type:'use',bags_delta:-2,movement_date:today},{stock_id:'fs',movement_type:'receipt',bags_delta:30,movement_date:today},{stock_id:'fs',movement_type:'use',bags_delta:-5,movement_date:'2000-01-01'}]}},today,owed:'0',dailyReports:[]});
+  assert.equal(feedView.feed.find(f=>f.label==='Catfish feed · local').fedBags,2);assert.equal(feedView.feedUsed,2);
   assert.equal(result.produce.find(p=>p.label==='Pig').amount,12,'Assigned batch without a category grant remains visible');
   assert.equal(result.produce.find(p=>p.label==='Eggs in store').amount,null);
   assert.deepEqual(result.feed.map(r=>[r.label,r.amount]),[['Catfish feed · imported',null],['Catfish feed · local',0],['Goat and ram feed · local',null],['Pig feed · local',null]]);

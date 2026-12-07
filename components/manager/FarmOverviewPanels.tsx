@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { useRef, useState, type ReactNode } from 'react';
 import type { FarmOverview } from '@/lib/farm-overview';
 import type { FarmAlert } from '@/lib/farm-summary';
-import { formatExactCurrency } from '@/lib/money';
+import { formatExactCurrency, sumMoney } from '@/lib/money';
 import { farmProductLabel } from '@/lib/farm-products';
 import { areaTitle, reportArea } from '@/lib/farm-report-areas';
 import { useReportDeaths } from '@/components/farm/ReportDeaths';
@@ -39,10 +39,10 @@ export function FarmOverviewPanels({data, alerts, link, supervisor=false, canAcc
   );
   const tiles = [
     {label:'Current recorded stock', value:data.stockTotal==null?'Not recorded':count(data.stockTotal), note:(data.stockTotal==null?'':stockSummary+' · ')+'Tap for each animal', href:'#produce-quantities'},
-    {label:'Feed in store', value:counted.length?count(counted.reduce((n,f)=>n+Number(f.amount),0)):missing?'Count needed':data.feedTypesComplete?'No feed recorded':'Unavailable', note:counted.length?(missing?'Bags counted · '+missing+(missing===1?' type needs':' types need')+' a count':'Unopened bags'):'Unopened bags', href:'#feed-quantities'},
-    {label:data.to===data.today?'Mortality today':'Mortality on '+overviewDate(data.to), value:data.deathsOnEndDate==null?'Unavailable':count(data.deathsOnEndDate), note:'Recorded deaths on this day · Nigeria time', href:mortalityLink(data.to, data.to)},
+    {label:'Feed in store', value:counted.length?count(counted.reduce((n,f)=>n+Number(f.amount),0)):missing?'Count needed':data.feedTypesComplete?'No feed recorded':'Unavailable', note:(counted.length&&missing?'Bags counted · '+missing+(missing===1?' type needs':' types need')+' a count':'Unopened bags')+' · '+count(data.feedUsed??0)+(data.feedUsed===1?' bag':' bags')+' opened'+(data.from===data.to?' on '+overviewDate(data.to):' since '+overviewDate(data.from))+' · Tap for each type', href:'#feed-quantities'},
+    {label:'Mortality', value:count(data.deathsInPeriod??data.mortality.total), note:(data.from===data.to?'Deaths on '+overviewDate(data.to):'Deaths since '+overviewDate(data.from)+' · '+count(data.deathsOnEndDate)+(data.to===data.today?' today':' on '+overviewDate(data.to)))+' · From stock records and daily reports', href:mortalityLink(data.from, data.to)},
     {label:'Sales', value:money(data.sales), note:money(data.collected)+' received', href:link('sales')},
-    {label:'Expenses', value:money(data.expenses), note:'Money spent in this period', href:link('expenses')},
+    {label:'Expenses', value:money(sumMoney([data.expenses,data.expensesAwaitingFunding??'0'])), note:(data.expensesAwaitingFundingCount?money(data.expenses)+' confirmed · '+money(data.expensesAwaitingFunding)+' waiting for funding confirmation':'Money spent')+' · '+(data.from===data.to?overviewDate(data.to):'since '+overviewDate(data.from)), href:link('expenses')},
     {label:'Customer debt', value:money(data.debt), note:'Outstanding on '+overviewDate(data.to), href:link('credit')},
     {label:'Requests / purchases', value:count(data.requestCount+data.purchaseCount), note:data.requestCount+' requests · '+data.purchaseCount+' purchases awaiting a decision'+(data.purchaseCount?' · '+money(data.purchaseAmount):''), href:decisions.length===1?link(decisions[0].href):decisions.length?'#overview-attention':link('operational-requests')},
   ];
@@ -113,7 +113,13 @@ export function FarmOverviewPanels({data, alerts, link, supervisor=false, canAcc
       </section>
       <section id="feed-quantities" className={card+' scroll-mt-28'}>
         <div className="flex items-center justify-between gap-2"><h3 className={heading}>Feed by type</h3><Link className={action} href={link('feed-stock')}>Feed inventory</Link></div>
-        <QuantityList rows={data.feed} empty={data.feedTypesComplete?'No feed inventory recorded in this view.':'Feed history unavailable.'}/>
+        <p className="text-xs text-[#526355]">Unopened bags in store · bags opened {data.from===data.to?'on '+overviewDate(data.to):overviewDate(data.from)+' to '+overviewDate(data.to)}</p>
+        {data.feed.length?<dl className="mt-2 divide-y divide-[#dde4d9]">{data.feed.map(row=><div key={row.label} className="flex min-h-10 flex-wrap items-baseline justify-between gap-x-3 py-2 text-sm">
+          <dt className="break-words capitalize">{row.label}</dt>
+          <dd className="text-right font-bold tabular-nums">{row.amount===null?'Count needed':count(row.amount)+' bags'}{row.usableKg!=null&&<small className="ml-2 font-normal">({String(row.usableKg)} kg estimated usable)</small>}</dd>
+          <dd className="w-full text-xs text-[#455749]">{count(row.fedBags??0)} {row.fedBags===1?'bag':'bags'} opened for feeding in this period</dd>
+        </div>)}</dl>:<p className="mt-3 text-sm text-[#455749]">{data.feedTypesComplete?'No feed inventory recorded in this view.':'Feed history unavailable.'}</p>}
+        <p className="mt-2 text-xs text-[#455749]">Bags in store go down when a bag is recorded as opened in Feed inventory.</p>
         {!data.feedTypesComplete&&data.feed.length>0&&<p className="mt-2 text-sm text-amber-900">Some feed types could not be loaded. Open feed inventory to check.</p>}
       </section>
     </div>

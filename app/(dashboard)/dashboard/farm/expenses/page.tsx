@@ -6,6 +6,8 @@ import {useFarmRecordRefresh} from "@/hooks/useFarmRecordRefresh";
 import { formatCurrency } from "@/lib/utils";
 import {formatExactCurrency,sumMoney} from "@/lib/money";
 import { FarmAdminCorrection } from "@/components/dashboard/farm/FarmActivityPanel";
+import type { PendingExpense } from "@/lib/operations-cash-validation";
+import { fundingEntryName } from "@/lib/farm-summary";
 
 import { useEffect, useState } from "react";
 import { format,parseISO } from "date-fns";
@@ -64,6 +66,17 @@ export default function FarmExpensesPage({searchParams={}}:{searchParams?:{perio
   const limit = 20;
 
   const [loadError, setLoadError] = useState("");
+  // Costs a manager recorded that wait for the CEO to confirm funding; they join the list below once confirmed.
+  // They stay open until confirmed, so earlier ones are shown too.
+  const [awaiting,setAwaiting]=useState<PendingExpense[]>([]);
+  useEffect(()=>{
+    const controller=new AbortController();
+    const q=new URLSearchParams({business:"farm",...(to?{to}:{}),...(periodId?{period_id:periodId}:{})});
+    fetch("/api/operations/funds?"+q,{cache:"no-store",signal:controller.signal}).then(async r=>{if(!r.ok)throw Error();const body=await r.json();
+      if(!controller.signal.aborted)setAwaiting((body.pending_expenses||[]).filter((e:PendingExpense)=>e.status==="pending"&&(!to||e.activity_date<=to)));
+    }).catch(()=>{if(!controller.signal.aborted)setAwaiting([]);});
+    return()=>controller.abort();
+  },[to,periodId,version,refresh]);
   useEffect(()=>{
     const controller=new AbortController();setReportError(false);setReported([]);
     fetch('/api/farm/purchases?'+scopeQuery,{cache:'no-store',signal:controller.signal}).then(async response=>{
@@ -100,6 +113,14 @@ export default function FarmExpensesPage({searchParams={}}:{searchParams?:{perio
       <div className="mx-auto w-full p-4 lg:p-8 space-y-4 max-w-7xl">
         <ReportedExpenses compact admin reports={reported} periodId={periodId}/>
         {reportError&&<p role="alert">Emergency reports could not be loaded. <button className="min-h-11 underline" onClick={()=>setVersion(v=>v+1)}>Retry reports</button></p>}
+        {awaiting.length>0&&<section className="space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-4">
+          <h2 className="text-lg font-bold">Waiting for your funding confirmation</h2>
+          <p className="text-sm text-gray-700">{awaiting.length} {awaiting.length===1?"expense":"expenses"} · {formatExactCurrency(sumMoney(awaiting.map(e=>e.amount)),"NGN")}. Confirm who paid to add {awaiting.length===1?"it":"them"} to the recorded expenses.</p>
+          <ul className="divide-y divide-amber-200">{awaiting.map(e=><li key={e.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+            <span><strong>{fundingEntryName(e)}</strong> · {format(parseISO(e.activity_date),"d MMM yyyy")}{e.requester_name?" · "+e.requester_name:""}</span>
+            <span className="flex items-center gap-3"><strong className="tabular-nums">{formatExactCurrency(e.amount,"NGN")}</strong><Link className="inline-flex min-h-11 items-center text-emerald-800 underline" href={"/dashboard/funds?business=farm&funding_id="+encodeURIComponent(e.id)}>Confirm who paid</Link></span>
+          </li>)}</ul>
+        </section>}
         <h2 className="text-xl font-bold">Recorded expenses</h2>
         
         <div className="flex items-center justify-between">
