@@ -20,7 +20,7 @@ try{
  await assert.rejects(()=>write(actor,'payment',{date:'2026-10-30',amount:'100000',expense_source:'owner_fund',recipient:'Verified supplier'},order.id),e=>e.code==='23514');
  const approved=await write(ids.admin,'approve',{expected_revision:0,reason:'Verified quotation'},order.id);
  assert.equal(approved.status,'approved');
- await assert.rejects(()=>write(ids.admin,'decline',{expected_revision:0,reason:'Stale'},order.id),e=>e.code==='40001');
+ await assert.rejects(()=>write(ids.admin,'decline',{expected_revision:0,reason:'Stale'},order.id),e=>e.code==='P0409');
  const pending=await write(actor,'payment',{date:'2026-10-30',amount:'100000',expense_source:'owner_fund',recipient:'Verified supplier'},order.id);
  assert.equal(pending.status,'pending_funding');
  assert.equal(await scalar(db,'select count(*)::int from farm_purchase_payments'),0);

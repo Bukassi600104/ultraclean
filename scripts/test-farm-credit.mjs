@@ -39,7 +39,7 @@ try{
  const receipt={date:'2026-10-30',customer_id:customer.id,amount:'40000',cash_receiver:{type:'self'}};
  const proofKey=crypto.randomUUID(),proof=await scalar(db,"select farm_evidence_write($1,'reserve',$2::jsonb,$3)",[actor,JSON.stringify({sha256:'d'.repeat(64),bytes:100,mime:'image/jpeg',activity_date:'2026-10-30',target_resource:'farm_customer_receipts'}),proofKey]);
  await scalar(db,"select farm_evidence_write($1,'uploaded',$2::jsonb,$3)",[actor,JSON.stringify({id:proof.id}),proofKey]);
- await assert.rejects(()=>write(actor,'receipt',{...receipt,amount_owing:'50000'}),e=>e.code==='40001');
+ await assert.rejects(()=>write(actor,'receipt',{...receipt,amount_owing:'50000'}),e=>e.code==='P0409');
  assert.equal(await scalar(db,"select count(*)::int from farm_customer_receipts"),0);
  assert.equal(await scalar(db,"select count(*)::int from operations_cash_events where resource='farm_customer_receipts'"),0);
  const r=await write(actor,'receipt',{...receipt,amount_owing:'60000.00',evidence_ids:[proof.id]});
@@ -81,7 +81,7 @@ try{
  assert.deepEqual(await write(actor,'receipt',fifoPayload,null,fifoKey),fifoResult);
  await assert.rejects(()=>write(actor,'receipt',{...fifoPayload,amount_owing:'75'},null,fifoKey),e=>e.code==='23514');
  assert.equal(Number(await scalar(db,'select operations_private.invoice_due($1)',[firstEqual.id])),0);assert.equal(Number(await scalar(db,'select operations_private.invoice_due($1)',[nextEqual.id])),50);
- await assert.rejects(()=>write(actor,'receipt',{...receipt,customer_id:secondCustomer.id,date:'2026-10-29',amount:'10'}),e=>['40001','42501'].includes(e.code));
+ await assert.rejects(()=>write(actor,'receipt',{...receipt,customer_id:secondCustomer.id,date:'2026-10-29',amount:'10'}),e=>['P0409','42501'].includes(e.code));
  const returnCustomer=await write(actor,'customer',{name:'Paid invoice return customer'});await write(ids.admin,'terms',{days:10,reason:'Actual terms'},returnCustomer.id);
  const paidInvoice=await write(actor,'invoice',{...payload,customer_id:returnCustomer.id,sale:{...payload.sale,quantity:1,unit_price:100}});
  const paidReceipt=await write(actor,'receipt',{...receipt,customer_id:returnCustomer.id,amount:'100'});

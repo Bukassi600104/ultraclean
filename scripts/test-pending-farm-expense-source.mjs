@@ -45,7 +45,7 @@ try {
  await assert.rejects(()=>decision(ids.admin,submitted.id,{...confirmed,funding_source:'bad'}),e=>e.code==='22023');
  await assert.rejects(()=>decision(actor,submitted.id,confirmed),e=>e.code==='42501');
  await assert.rejects(()=>asRole(db,'authenticated',actor,()=>decision(ids.admin,submitted.id,confirmed)),e=>e.code==='42501');
- await assert.rejects(()=>decision(ids.admin,submitted.id,{...confirmed,expected_revision:1}),e=>e.code==='40001');
+ await assert.rejects(()=>decision(ids.admin,submitted.id,{...confirmed,expected_revision:1}),e=>e.code==='P0409');
  await assert.rejects(()=>decision(ids.admin,submitted.id,{...confirmed,reason:''}),e=>e.code==='22023');
  await farm(actor,'day',{date},randomUUID(),'close');
  const retry=randomUUID();result=await decision(ids.admin,submitted.id,confirmed,retry);
@@ -59,7 +59,7 @@ try {
  assert.equal(await scalar(db,"select after_value->>'verified_funding_source' from manager_pending_decisions where pending_id=$1",[submitted.id]),'sales');
  assert.equal(Number((await dated(ids.admin,period,date)).sources.find(x=>x.id===source.id).available),0);
  await assert.rejects(()=>decision(ids.admin,submitted.id,{...confirmed,funding_source:'owner'},retry),e=>e.code==='23514');
- await assert.rejects(()=>decision(ids.admin,submitted.id,confirmed),e=>e.code==='40001');
+ await assert.rejects(()=>decision(ids.admin,submitted.id,confirmed),e=>e.code==='P0409');
 
  // Feed retains its existing owner-funds rule. Leaving the decision pending does not move stock.
  const feed=await farm(actor,'feed',{date:'2026-11-10',feed_type:'fish',feed_source:'local',weight_unit:'kg',weight_amount:10,num_bags:1,cost:1000,delivery_received:false});

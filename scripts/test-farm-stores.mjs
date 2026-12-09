@@ -23,10 +23,10 @@ try{
  await assert.rejects(()=>write(ids.farm,'decide_count',{decision:'approve',reason:'Not authorized'},count.id),e=>e.code==='42501');
  await write(ids.admin,'decide_count',{decision:'approve',reason:'Verified counted eggs'},count.id);
  assert.equal(await scalar(db,'select sum(quantity)::text from farm_egg_movements'),'34');
- await assert.rejects(()=>write(ids.admin,'decide_count',{decision:'approve',reason:'Duplicate'},count.id),e=>e.code==='40001');
+ await assert.rejects(()=>write(ids.admin,'decide_count',{decision:'approve',reason:'Duplicate'},count.id),e=>e.code==='P0409');
  const stale=await write(ids.farm,'count',{date:'2026-10-30',resource:'eggs',stock_id:batch.id,quantity:34,unit:'eggs'});
  await write(ids.farm,'egg_loss',{date:'2026-10-30',batch_id:batch.id,quantity:1,reason:'One later loss'});
- await assert.rejects(()=>write(ids.admin,'decide_count',{decision:'approve',reason:'Stale count'},stale.id),e=>e.code==='40001');
+ await assert.rejects(()=>write(ids.admin,'decide_count',{decision:'approve',reason:'Stale count'},stale.id),e=>e.code==='P0409');
  await assert.rejects(()=>write(ids.farm,'egg_loss',{date:'2026-10-30',batch_id:batch.id,quantity:100,reason:'Too many'}),e=>e.code==='23514');
  await scalar(db,"select farm_batch_record_write($1,'correct',$2::jsonb,$3,$4)",[ids.admin,JSON.stringify({...recordPayload,eggs:101,reason:'Verified collection count'}),log.id,crypto.randomUUID()]);
  assert.equal(await scalar(db,'select sum(quantity)::text from farm_egg_movements'),'34','Correction adds only the linked collection difference');
@@ -64,11 +64,11 @@ try{
  assert.equal(await scalar(db,'select sum(quantity)::text from farm_egg_movements where batch_id=$1',[batch.id]),'97');
  await write(ids.admin,'correct_egg',{date:'2026-10-30',quantity:0,reason:'Entry was mistaken'},fixed.id);
  assert.equal(await scalar(db,'select sum(quantity)::text from farm_egg_movements where batch_id=$1',[batch.id]),'99');
- await assert.rejects(()=>write(ids.admin,'correct_egg',{date:'2026-10-30',quantity:1,reason:'Stale correction'},fixed.id),e=>e.code==='40001');
+ await assert.rejects(()=>write(ids.admin,'correct_egg',{date:'2026-10-30',quantity:1,reason:'Stale correction'},fixed.id),e=>e.code==='P0409');
  const older=await write(ids.farm,'count',{date:'2026-10-30',resource:'feed',stock_id:stock,quantity:8,unit:'bags',open_kg:0});
  const newer=await write(ids.farm,'count',{date:'2026-10-30',resource:'feed',stock_id:stock,quantity:8,unit:'bags',open_kg:55});
  await write(ids.admin,'decide_count',{decision:'approve',reason:'Latest physical observation'},newer.id);
- await assert.rejects(()=>write(ids.admin,'decide_count',{decision:'approve',reason:'Older observation'},older.id),e=>e.code==='40001');
+ await assert.rejects(()=>write(ids.admin,'decide_count',{decision:'approve',reason:'Older observation'},older.id),e=>e.code==='P0409');
  await write(ids.admin,'settings',{resource:'feed',stock_id:stock,date:'2026-10-23',kg_per_bag:50,reason:'Changed verified bag size'});
  read=await scalar(db,'select farm_store_read($1,$2,$3::date)',[ids.farm,period,'2026-10-30']);
  assert.equal(read.assets.find(a=>a.id===stock).coverage.days_left,null,'Backdated bag changes cannot reinterpret the count');

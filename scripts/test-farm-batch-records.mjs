@@ -34,7 +34,7 @@ try{
  await periodWrite(db,ids.admin,'assign',{period_id:p,assets:[{resource:'farm_batches',record_id:goat.id}]});
  await assert.rejects(()=>call(ids.farm,'submit',{...nextDay,batch_id:goat.id,feed_kg:2,feed_size_mm:4}),e=>e.code==='22023');
  assert.equal(await scalar(db,'select feed_kg::text from farm_batch_records where id=$1',[row.id]),'0');
- await assert.rejects(()=>call(ids.admin,'correct',{...payload,reason:'Stale correction'},row.id),e=>e.code==='40001');
+ await assert.rejects(()=>call(ids.admin,'correct',{...payload,reason:'Stale correction'},row.id),e=>e.code==='P0409');
  await assert.rejects(()=>call(ids.farm,'submit',{...payload,date:'2026-10-31',eggs:1}),e=>e.code==='22023');
  const feed=await scalar(db,"select farm_v2_write($1,'daily_feed','create',$2::jsonb,null,null,$3)",[ids.farm,JSON.stringify({date:'2026-10-30',feed_type:'fish',feed_source:'local',num_bags:3,bags_opened:0}),crypto.randomUUID()]);
  const feedMovements=await scalar(db,'select count(*)::int from farm_feed_stock_movements');
@@ -80,7 +80,7 @@ try{
  assert.equal(await scalar(db,"select current_stock::int from farm_inventory where product='catfish'"),priorStock,'A foreign photo rejects and rolls back the newly attempted mortality');
  assert.deepEqual(await call(ids.farm,'submit',deathPayload,null,deathRetry),deathLog);
  assert.equal(await scalar(db,"select current_stock::int from farm_inventory where product='catfish'"),9);
- await assert.rejects(()=>call(ids.admin,'correct',{batch_id:otherBatch.id,date:'2026-10-30',deaths:0,reason:'Occupied destination'},deathLog.id),e=>e.code==='40001','Correction cannot create two current logs for one batch/date/period');
+ await assert.rejects(()=>call(ids.admin,'correct',{batch_id:otherBatch.id,date:'2026-10-30',deaths:0,reason:'Occupied destination'},deathLog.id),e=>e.code==='P0409','Correction cannot create two current logs for one batch/date/period');
  await assert.rejects(()=>scalar(db,"select farm_v2_write($1,'inventory_transaction','update',$2::jsonb,$3,'Verified death quantity',$4)",[ids.admin,JSON.stringify({quantity:2}),deathLog.mortality_id,crypto.randomUUID()]),e=>e.code==='23514','Linked mortality must be corrected with its active daily report');
  assert.equal(await scalar(db,"select current_stock::int from farm_inventory where product='catfish'"),9);
  const revisedDeath=await call(ids.admin,'correct',{batch_id:third.id,date:'2026-10-30',deaths:2,reason:'Verified mortality correction'},deathLog.id);

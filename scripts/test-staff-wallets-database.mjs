@@ -98,7 +98,7 @@ try{
 
  // Requests: cancel own, Bimbo declines; answered once only.
  const r2=await wallet(other,'request',{amount:'5000'});await rejects(()=>wallet(manager,'cancel_request',{request_id:r2.request_id}),'42501');
- await wallet(ids.admin,'decline_request',{request_id:r2.request_id,note:'See the PM'});await rejects(()=>wallet(other,'cancel_request',{request_id:r2.request_id}),'40001');
+ await wallet(ids.admin,'decline_request',{request_id:r2.request_id,note:'See the PM'});await rejects(()=>wallet(other,'cancel_request',{request_id:r2.request_id}),'P0409');
 
  // Every wallet event balances and no staff wallet is below zero; older records untouched.
  eq(await scalar(db,"select count(*)::int from (select event_id from operations_cash_postings group by event_id having sum(amount)<>0) x"),0);

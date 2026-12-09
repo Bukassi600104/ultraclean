@@ -31,7 +31,7 @@ try{
   const posted=await store(ids.admin,'decide_count',decision,first.id,retry);
   assert.deepEqual(await store(ids.admin,'decide_count',decision,first.id,retry),posted);
   assert.equal(await stock(),3);
-  await assert.rejects(()=>store(ids.admin,'decide_count',decision,stale.id),e=>e.code==='40001');
+  await assert.rejects(()=>store(ids.admin,'decide_count',decision,stale.id),e=>e.code==='P0409');
   assert.equal((await stores(ids.admin)).animal_assets.find(a=>a.id===id).quantity,3);
   const zero=await store(ids.farm,'count',{...count,quantity:0});
   await store(ids.admin,'decide_count',decision,zero.id);assert.equal(await stock(),0);
@@ -46,7 +46,7 @@ try{
   const correctionId=crypto.randomUUID(),reversal=await correctDeath(ids.admin,0,correctionId);
   assert.equal(reversal.correction_of,historical.id);assert.equal(reversal.correction_role,'reversal');assert.equal(reversal.date,date);
   assert.deepEqual(await correctDeath(ids.admin,0,correctionId),reversal);assert.equal(await turkeyCount(),8);
-  await assert.rejects(()=>correctDeath(ids.admin,0,crypto.randomUUID()),e=>e.code==='40001');
+  await assert.rejects(()=>correctDeath(ids.admin,0,crypto.randomUUID()),e=>e.code==='P0409');
   assert.equal(await scalar(db,"select count(*)::int from farm_inventory_transactions where correction_of=$1",[historical.id]),1);
   assert.deepEqual(await scalar(db,"select to_jsonb(t) from farm_inventory_transactions t where id=$1",[historical.id]),historical);
   assert.equal(await scalar(db,"select count(*)::int from farm_activity where record_type='inventory_transaction' and before_value->>'id'=$1 and reason='Checked the original mortality entry'",[historical.id]),1);

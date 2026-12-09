@@ -49,7 +49,7 @@ try{
  const post={decision:'post',category:'utilities',expense_source:'bimbo_transfer',cash_payer_account_id:funding.data.target_account_id,reason:'Original funding verified'};
  await db.query('begin');await purchase(db,'resolve_exception',post,emergency.id);settled=false;
  const duplicate=purchase(other,'resolve_exception',post,emergency.id).then(()=>null,e=>e).finally(()=>{settled=true;});
- await new Promise(r=>setTimeout(r,150));assert.equal(settled,false);await db.query('commit');assert.equal((await duplicate)?.code,'40001');
+ await new Promise(r=>setTimeout(r,150));assert.equal(settled,false);await db.query('commit');assert.equal((await duplicate)?.code,'P0409');
  assert.equal(await scalar(db,"select count(*)::int from farm_operation_events where record_id=$1 and operation='approve_awaiting_funding'",[emergency.id]),1);
  assert.equal(await scalar(db,"select count(*)::int from farm_expenses where paid_to='Isolated electrician' and amount=50"),1);
  const credit=(client,op,values,id=null,request=crypto.randomUUID())=>scalar(client,'select farm_credit_write($1,$2,$3::jsonb,$4,$5)',[ids.admin,op,JSON.stringify(values),id,request]);

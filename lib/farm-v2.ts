@@ -20,7 +20,7 @@ export async function farmWrite(profile: Profile, kind: string, operation: strin
 
 export function farmErrorResponse(error: FarmWriteError) {
   const status = error.code === "42501" ? 403 : error.code === "P0002" ? 404
-    : ["23514", "23505", "40001"].includes(error.code ?? "") ? 409
+    : ["23514", "23505", "40001", "P0409"].includes(error.code ?? "") ? 409
     : ["22023", "22P02", "22007", "22008", "23502"].includes(error.code ?? "") ? 400
     : error.code === "503" ? 503 : 500;
   const nativeMessages: Record<string, string> = {

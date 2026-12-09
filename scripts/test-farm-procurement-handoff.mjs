@@ -30,7 +30,7 @@ try{
  assert.ok((await read(ids.admin)).procurement_tasks.some(t=>t.request_id===q.id));assert.equal((await read(buyer,buyerPeriod)).procurement_tasks.length,0);
  await assert.rejects(()=>purchase(supervisor,'assign_procurement',{period_id:buyerPeriod,previous_id:null},q.id),e=>e.code==='42501');
  const assign=await purchase(ids.admin,'assign_procurement',{period_id:buyerPeriod,previous_id:null},q.id);
- await assert.rejects(()=>purchase(ids.admin,'assign_procurement',{period_id:null,previous_id:null},q.id),e=>e.code==='40001');
+ await assert.rejects(()=>purchase(ids.admin,'assign_procurement',{period_id:null,previous_id:null},q.id),e=>e.code==='P0409');
  assert.equal((await read(buyer,buyerPeriod)).procurement_tasks[0].assignment.id,assign.id);
  await assert.rejects(()=>purchase(supervisor,'procure',act,q.id),e=>e.code==='42501');
  await purchase(ids.admin,'policy',{automatic_limit:null,require_quote:true});

@@ -45,7 +45,7 @@ try{
  const approval=await purchase(ids.admin,'resolve_exception',held,exception.id,heldKey);
  assert.equal(approval.status,'approved_awaiting_funding');assert.equal(approval.expense_source,'bimbo_transfer');assert.deepEqual(await purchase(ids.admin,'resolve_exception',held,exception.id,heldKey),approval);
  await assert.rejects(()=>purchase(ids.admin,'resolve_exception',{...held,expense_source:'sales_cash'},exception.id,heldKey),e=>e.code==='23514');
- await assert.rejects(()=>purchase(ids.admin,'resolve_exception',held,exception.id),e=>e.code==='40001');
+ await assert.rejects(()=>purchase(ids.admin,'resolve_exception',held,exception.id),e=>e.code==='P0409');
  for(const [viewer,periodId] of [[ids.admin,null],[actor,period.id]]){
   const report=(await scalar(db,'select farm_purchase_read($1,$2)',[viewer,periodId])).exceptions.find(e=>e.id===exception.id);
   assert.equal(report.approval.category,'utilities');assert.equal(report.approval.expense_source,'bimbo_transfer');assert.equal(report.resolution,null);assert.equal(report.reported_by_name,'Remediation tester');

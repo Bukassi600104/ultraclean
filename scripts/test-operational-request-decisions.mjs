@@ -15,7 +15,7 @@ try{
  assert.equal(await scalar(db,'select count(*)::int from farm_operational_requests'),1);assert.equal(await scalar(db,'select count(*)::int from farm_operation_events'),before);
  await assert.rejects(()=>call(ids.farm,'approve',{expected_revision:0,ceo_response:'yes'},row.id,'yes'),e=>e.code==='42501');
  const approved=await call(ids.admin,'approve',{expected_revision:0,ceo_response:'Checked pump'},row.id,'Checked pump');assert.equal(approved.status,'approved');
- await assert.rejects(()=>call(ids.admin,'decline',{expected_revision:0,ceo_response:'stale'},row.id,'stale'),e=>e.code==='40001');
+ await assert.rejects(()=>call(ids.admin,'decline',{expected_revision:0,ceo_response:'stale'},row.id,'stale'),e=>e.code==='P0409');
  const order=await scalar(db,"select farm_purchase_write($1,'request',$2::jsonb,null,$3)",[ids.farm,JSON.stringify({date:'2026-10-30',supplier:'Supplier',category:'other',description:'Tools',lines:[{description:'Tool',quantity:'2',unit_price:'2000',unit:'items',destination:'other'}]}),crypto.randomUUID()]);
  // Reproduce the production path: generic approval fails on structured-purchase guard.
  await assert.rejects(()=>scalar(db,"select farm_operations_write($1,'request','approve',$2::jsonb,$3,'Verified quote',$4)",[ids.admin,JSON.stringify({expected_revision:0,ceo_response:'Verified quote'}),order.request_id,crypto.randomUUID()]),e=>e.code==='23514'&&e.message.includes('Purchases'));

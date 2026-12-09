@@ -103,3 +103,9 @@ This file is updated after corrections or non-obvious decisions to prevent repea
 ## Live record guard is on; the isolated copy has it off (7 Dec 2026)
 - On live, `operations_private.guard_record()` rejects any write to farm tables unless `operations.actor` names a person ("Use the guarded operations workflow"). The PGlite copy loads migrations before release activation, so a direct `insert` in a migration passes there and fails live.
 - Rule: a migration that writes a row (not just schema) must set `operations.actor` to the CEO first and clear it after. Always dry-run the exact migration on live inside a transaction that ends in a deliberate error before applying.
+
+## Never raise business conflicts with SQLSTATE 40001 (9 Dec 2026)
+- PostgREST retries any request that fails with 40001 (serialization_failure) or 40P01 inside the API server, without end and without the gateway or Vercel logging it.
+- A stale daily-report save ("Record changed; refresh") therefore retried once a second for over a day, filled the API connection pool, and blocked every login and save (PGRST003 "Timed out acquiring connection from connection pool").
+- Rule: "changed / already handled / refresh" errors use the custom code P0409. The app treats P0409 exactly like 40001 (409 Conflict). Never use 40001 or 40P01 in a raise.
+- Signs to check first when "login" or "saving" hangs: postgres_logs grouped by message, postgrest_logs for PGRST003, and pg_stat_activity for many active PostgREST backends on one RPC.

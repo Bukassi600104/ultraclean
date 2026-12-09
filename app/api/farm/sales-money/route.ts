@@ -12,7 +12,7 @@ const body = z.object({
 });
 function failure(error: unknown) {
   const e = error as { code?: string; message?: string };
-  const status = e.code === "42501" ? 403 : e.code === "P0002" ? 404 : ["23514", "23505", "40001"].includes(e.code || "") ? 409 : ["22023", "22P02", "22007", "22008"].includes(e.code || "") ? 400 : 503;
+  const status = e.code === "42501" ? 403 : e.code === "P0002" ? 404 : ["23514", "23505", "40001", "P0409"].includes(e.code || "") ? 409 : ["22023", "22P02", "22007", "22008"].includes(e.code || "") ? 400 : 503;
   const fallback = status === 503 ? "Sales money is unavailable. Please try again." : status === 403 ? "You cannot do this." : status === 409 ? "This was not saved. Refresh and check whether it was already recorded." : "Check the amount and date, then try again.";
   return NextResponse.json({ error: status === 503 || !e.message || isTechnicalMessage(e.message) ? fallback : displayRoleMessage(e.message), code: e.code }, { status, headers: { "Cache-Control": "private, no-store" } });
 }

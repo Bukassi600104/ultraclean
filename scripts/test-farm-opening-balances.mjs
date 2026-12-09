@@ -44,7 +44,7 @@ try{
   const invoice=await write(manager,'invoice',sale);
   await fails(()=>write(manager,'opening_balance',{...opening,reference:invoice.number}),'23514');
   const payment={customer_id:customer.id,date:'2026-11-07',amount:'90.50',amount_owing:'40.00',cash_receiver:{type:'farm_destination',destination:'primefield_account'}};
-  await fails(()=>write(manager,'receipt',{...payment,amount_owing:'41'}),'40001');
+  await fails(()=>write(manager,'receipt',{...payment,amount_owing:'41'}),'P0409');
   const receiptKey=randomUUID(),receipt=await write(manager,'receipt',payment,null,receiptKey);
   assert.deepEqual(await write(manager,'receipt',payment,null,receiptKey),receipt);
   const paid=await report(ids.admin,null,payment.date);
@@ -62,7 +62,7 @@ try{
   const reverseKey=randomUUID(),reason={reason:'Original paper balance had already been entered elsewhere'};
   const reversed=await write(ids.admin,'void_opening_balance',reason,initial.id,reverseKey);
   assert.deepEqual(await write(ids.admin,'void_opening_balance',reason,initial.id,reverseKey),reversed);
-  await fails(()=>write(ids.admin,'void_opening_balance',reason,initial.id),'40001');
+  await fails(()=>write(ids.admin,'void_opening_balance',reason,initial.id),'P0409');
   const final=await report(ids.admin,null,payment.date),old=final.invoices.find(i=>i.id===initial.id);
   assert.ok(old.voided_at);assert.equal(old.reference,opening.reference);assert.equal(Number(old.total),80.50);assert.equal(Number(old.owed),0);
   assert.equal(Number(final.summary.revenue),50);assert.equal(Number(final.summary.owed),50);assert.equal(Number(final.summary.collected),0);

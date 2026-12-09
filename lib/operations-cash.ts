@@ -14,7 +14,7 @@ export async function getCashSummary(scope:ManagerScope,filters:{from?:string;to
  const db=createServerClient();if(!db)throw Error("Database unavailable");const {data,error}=await db.rpc("operations_cash_summary",{p_actor:scope.actorId,p_business:scope.business,p_period_id:scope.periodId,p_from:filters.from??null,p_to:filters.to??null,p_page:filters.page??0,p_limit:filters.limit??100});if(error)throw error;return data;
 }
 export function cashError(error:unknown){
- const e=error as {code?:string;message?:string};const status=e.code==="42501"?403:e.code==="P0002"?404:["23514","23505","40001"].includes(e.code||"")?409:["22023","22P02","22007","22008"].includes(e.code||"")?400:503;
+ const e=error as {code?:string;message?:string};const status=e.code==="42501"?403:e.code==="P0002"?404:["23514","23505","40001", "P0409"].includes(e.code||"")?409:["22023","22P02","22007","22008"].includes(e.code||"")?400:503;
  const message=status===503?"Funds information is unavailable. Please retry.":!e.message||isTechnicalMessage(e.message)?status===403?"You do not have permission to change this funds entry.":status===404?"This funds entry could not be found. Refresh and try again.":status===409?"This entry could not be saved. Refresh the funds list and check whether it was already recorded.":"Check the amount, date and selected recipient before trying again.":e.message;
  return NextResponse.json({error:displayRoleMessage(message),code:e.code},{status});
 }
