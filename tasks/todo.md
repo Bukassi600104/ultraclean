@@ -513,3 +513,8 @@ The baseline is `63da08cab4d90468b4d8297c5202863f5d18a3a9`. The release uses a n
 - [ ] CEO: assign the Sheep / Ram stock line to the farm manager's period (Assign screen), then move any sheep counted as goats with two logged movements (out of Goat, into Sheep / Ram).
 - [ ] CEO: add the deaths written in daily reports to the mortality record (Mortality screen, "Add to mortality").
 - [ ] Record the 29 Nov ram sale to Victoria once the price is known.
+
+## 9 Dec 2026 — Login and daily log outage fixed (user approved)
+- Cause: a stale daily-report save raised "Record changed; refresh" as SQLSTATE 40001; PostgREST retried it once a second from 8 Dec ~00:05 UTC, filled the API connection pool and blocked logins and saves.
+- Fix: migration `20261209002024_stop_conflict_retries.sql` (24 functions now raise P0409); app treats P0409 like 40001 (commit 49bbb2b). Last loop error 00:20:26 UTC, two seconds after release.
+- [ ] Bimbo: Larry and Olanrewaju are one person; move the ₦50,000 "Farm logistics" funding (2 Nov) from the Olanrewaju holder to Larry and retire the Olanrewaju name (awaiting approval).
