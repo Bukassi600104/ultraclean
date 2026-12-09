@@ -108,7 +108,9 @@ export function CashPayerSelect({business,currency,bucket,value,onChange,disable
  const {profile}=useAuth(),{data,error,loading,refresh}=useOperationsFunds(business,query?"&"+query:"");
  const samePeriod=new Set((data?.accounts||[]).filter(a=>a.holder_type==="manager"&&!!expensePeriod&&a.period_id===expensePeriod).map(a=>a.id));
  const payers=(Array.isArray(data?.sources)?data.sources:[]).filter(p=>p.currency===currency&&p.bucket===bucket&&(p.holder_type==="custodian"||profile?.role==="admin"&&
-   (!approvalStage||p.holder_type==="ceo"||p.holder_type==="manager"&&samePeriod.has(p.id))));
+   (!approvalStage||p.holder_type==="ceo"||p.holder_type==="manager"&&samePeriod.has(p.id))))
+   // A custodian with nothing left cannot pay; keep them off the list unless already chosen.
+   .filter(p=>p.holder_type!=="custodian"||Number(p.available)>0||p.id===value);
  const selected=payers.find(p=>p.id===value);
  const listUnavailable=!!error||!!expenseDate&&(!Array.isArray(data?.sources)||data?.business!==business||data?.from!==expenseDate||data?.to!==expenseDate||!!expensePeriod&&data?.periodId!==expensePeriod);
  const verified=enabled===true&&!loading&&!listUnavailable&&payers.some(p=>p.id===value)?value:"";
