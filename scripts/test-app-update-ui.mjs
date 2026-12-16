@@ -17,7 +17,7 @@ try{
  await page.getByRole('button',{name:'Update now'}).click();await page.getByRole('alert').filter({hasText:'compatible app version'}).waitFor();checks++;
  await page.evaluate(()=>{localStorage.removeItem('farm_pending_future');localStorage.setItem('farm_pending_saved',JSON.stringify({endpoint:'/api/farm/sales',data:{date:'2026-10-31'},mediaIds:['kept']}));});
  const other=await context.newPage();await other.goto(url);await other.getByLabel('Draft').fill('Other tab work');
- await page.getByRole('button',{name:'Update now'}).click();await page.waitForLoadState();assert.ok(await page.evaluate(()=>localStorage.getItem('farm_pending_saved')));assert.equal(await other.getByLabel('Draft').inputValue(),'Other tab work');checks++;
+ await Promise.all([page.waitForEvent('load'),page.getByRole('button',{name:'Update now'}).click()]);await page.waitForLoadState();assert.ok(await page.evaluate(()=>localStorage.getItem('farm_pending_saved')));assert.equal(await other.getByLabel('Draft').inputValue(),'Other tab work');checks++;
  await page.getByRole('button',{name:'Later',exact:true}).click();assert.equal(await page.getByRole('button',{name:'Update now'}).count(),0);checks++;
  promoted=false;await page.reload();await page.waitForTimeout(150);assert.equal(await page.getByRole('button',{name:'Update now'}).count(),0);checks++;
  console.log('PASS '+checks+' actual update/WhatsApp UI checks: promoted-only, dirty/inflight/queue guards, separate tab work retained, manual contact and copy fallback');
