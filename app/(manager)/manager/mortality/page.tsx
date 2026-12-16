@@ -14,6 +14,7 @@ import {FarmPhotoPicker} from '@/components/manager/FarmPhotoPicker';
 import {useOfflineSync} from '@/hooks/useOfflineSync';
 import {getPendingItems,queueIdentityKey} from '@/lib/offline-storage';
 import { LivestockGroupPicker } from "@/components/manager/LivestockGroupPicker";
+import {MORTALITY_DRAFT_EVENT} from '@/lib/farm-mortality-draft';
 
 const ANIMALS = LIVESTOCK_PRODUCTS.map((product) => ({ value: product.key, label: product.label }));
 
@@ -38,9 +39,16 @@ export default function MortalityPage() {
   const [showSuccess, setShowSuccess] = useState(false);
   const [requestId, setRequestId] = useState(() => crypto.randomUUID());
 
-  useEffect(()=>{try{const raw=localStorage.getItem(draftKey);if(raw){const d=JSON.parse(raw);setDate(d.date);setProduct(d.product);setStockGroup(d.stockGroup);setBatchId(d.batchId||'');setQuantity(d.quantity);setCause(d.cause);setNotes(d.notes);setMediaIds(d.mediaIds||[]);setRequestId(d.requestId);setDirty(true);}}catch{setDraftError('Saved draft could not be read. Keep it for review.');}setRestored(true);},[draftKey]);
+  useEffect(()=>{
+    const restore=()=>{try{const raw=localStorage.getItem(draftKey);if(raw){const d=JSON.parse(raw);setDate(d.date);setProduct(d.product);setStockGroup(d.stockGroup);setBatchId(d.batchId||'');setQuantity(d.quantity);setCause(d.cause);setNotes(d.notes);setMediaIds(d.mediaIds||[]);setRequestId(d.requestId);setDirty(true);}}catch{setDraftError('Saved draft could not be read. Keep it for review.');}setRestored(true);};
+    restore();window.addEventListener(MORTALITY_DRAFT_EVENT,restore);return()=>window.removeEventListener(MORTALITY_DRAFT_EVENT,restore);
+  },[draftKey]);
   useEffect(()=>{if(!restored||!owner||!dirty)return;try{localStorage.setItem(draftKey,JSON.stringify({date,product,stockGroup,batchId,quantity,cause,notes,mediaIds,requestId}));setDraftError('');}catch{setDraftError('Draft not saved on this phone. Keep this form open and restore device storage.');}},[restored,owner,dirty,draftKey,date,product,stockGroup,batchId,quantity,cause,notes,mediaIds,requestId]);
-  const pending=identity?getPendingItems(identity).find(item=>item.requestId===requestId):undefined;
+  const saved=identity?getPendingItems(identity).find(item=>item.requestId===requestId):undefined;
+  // Only an entry that is still sending locks the form. An entry held for review stays in the
+  // review list above and must never stop the supervisor recording new deaths.
+  const pending=saved&&!saved.conflict?saved:undefined,held=!!saved?.conflict;
+  useEffect(()=>{if(!held)return;localStorage.removeItem(draftKey);setRequestId(crypto.randomUUID());setMediaIds([]);setQuantity('');setCause('');setNotes('');setDate(farmDateToday());setDirty(false);toast.info('Your earlier mortality entry is kept in the review list above. You can record new deaths now.');},[held,draftKey]);
   useEffect(()=>{const complete=(event:Event)=>{if((event as CustomEvent).detail?.requestId!==requestId)return;localStorage.removeItem(draftKey);setRequestId(crypto.randomUUID());setMediaIds([]);setQuantity('');setCause('');setNotes('');setDirty(false);};window.addEventListener('farm-records-synced',complete);return()=>window.removeEventListener('farm-records-synced',complete);},[draftKey,requestId]);
   async function handleSave() {
     if (!quantity || !Number.isInteger(Number(quantity)) || Number(quantity)<=0) return toast.error('Enter a whole number of deaths');

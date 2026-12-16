@@ -68,6 +68,14 @@ export function archiveFundingReview(item:PendingItem,identity:QueueIdentity,sta
  if(status==='posted')confirmSubmission(identity,item.requestId,item.endpoint);
  removePending(item.id,identity);
 }
+// An entry that can never be sent (missing photo, date outside the work period) is moved out of the
+// queue on the manager's request. A full copy is kept under farm_discarded_ for recovery; it was never
+// saved to the farm records, so nothing on the server changes.
+export function discardPending(item:PendingItem,identity:QueueIdentity,reason:string){
+ if(!matches(item.identity,identity)||item.fundingReview||!getPendingItems(identity).some(row=>row.id===item.id))return false;
+ localStorage.setItem('farm_discarded_'+item.id,JSON.stringify({...item,discardReason:reason,discardedAt:new Date().toISOString()}));
+ localStorage.removeItem(item.id);changed();return true;
+}
 export function removePending(id:string,identity:QueueIdentity){if(getPendingItems(identity).some(item=>item.id===id)){localStorage.removeItem(id);changed();}}
 export function updatePending(item:PendingItem,identity:QueueIdentity){if(matches(item.identity,identity)&&getPendingItems(identity).some(row=>row.id===item.id)){localStorage.setItem(item.id,JSON.stringify(item));changed();}}
 export function getPendingCount(identity:QueueIdentity){return getPendingItems(identity).length;}

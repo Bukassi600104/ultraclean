@@ -1,6 +1,6 @@
 "use client";
 import {useState,useEffect,useCallback,useRef} from "react";
-import {getPendingItems,getPendingCount,getQuarantinedCount,savePending,updatePending,queueIdentityKey,getSubmissionStatus} from "@/lib/offline-storage";
+import {getPendingItems,getPendingCount,getQuarantinedCount,savePending,updatePending,discardPending,queueIdentityKey,getSubmissionStatus} from "@/lib/offline-storage";
 import {syncManagerPending,checkFarmSubmission} from "@/lib/manager-offline-sync";
 import {useManagerPeriod,useQueueIdentity,useManagerFetch} from "@/contexts/ManagerPeriodContext";
 import {toast} from "sonner";
@@ -21,5 +21,6 @@ export function useOfflineSync(){
   const expected=key,status=await checkFarmSubmission(identity,requestId,kind,{send,isCurrent:()=>current.current===expected});refresh();return status;
  },[identity,key,send,refresh]);
  async function retryEntry(id:string){if(!identity||scope?.status!=="active")return;const item=getPendingItems(identity).find(row=>row.id===id);if(!item)return;const funding=item.fundingReview||item.conflict==="Saved for Bimbo's funding review; not yet posted";updatePending({...item,...(funding?{fundingReview:true}:{conflict:undefined})},identity);refresh();await syncPending();}
- return {isOnline,pendingCount,isSyncing,conflicts,quarantinedCount,submitOrQueue,syncPending,retryEntry,checkSubmission};
+ function discardEntry(id:string,reason:string){if(!identity)return null;const item=getPendingItems(identity).find(row=>row.id===id);if(!item||!item.conflict||item.fundingReview)return null;const done=discardPending(item,identity,reason);refresh();return done?item:null;}
+ return {isOnline,pendingCount,isSyncing,conflicts,quarantinedCount,submitOrQueue,syncPending,retryEntry,discardEntry,checkSubmission};
 }

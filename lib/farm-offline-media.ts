@@ -23,6 +23,9 @@ async function put(item:FarmMedia){
 }
 export async function saveFarmMedia(identity:QueueIdentity,blob:Blob,details:PhotoDetails,uploadBlob?:Blob){
  const key=owner(identity);if(!blob.size)throw Error('Choose a photo');
+ // Ask the browser to keep saved photos: without this a phone low on space may clear them while the
+ // saved entry remains, leaving the entry unsendable ("A supporting photo is missing on this device").
+ try{void navigator.storage?.persist?.().catch(()=>undefined);}catch{/* Best effort only. */}
  const requestId=crypto.randomUUID();
  const item:FarmMedia={id:key+':'+requestId,owner:key,identity:{...identity},blob,uploadBlob,details:{...details},requestId,createdAt:new Date().toISOString(),status:'phone'};
  await put(item);return item;

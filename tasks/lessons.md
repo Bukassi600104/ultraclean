@@ -109,3 +109,10 @@ This file is updated after corrections or non-obvious decisions to prevent repea
 - A stale daily-report save ("Record changed; refresh") therefore retried once a second for over a day, filled the API connection pool, and blocked every login and save (PGRST003 "Timed out acquiring connection from connection pool").
 - Rule: "changed / already handled / refresh" errors use the custom code P0409. The app treats P0409 exactly like 40001 (409 Conflict). Never use 40001 or 40P01 in a raise.
 - Signs to check first when "login" or "saving" hangs: postgres_logs grouped by message, postgrest_logs for PGRST003, and pg_stat_activity for many active PostgREST backends on one RPC.
+
+## A held entry must never lock the form it came from (16 Dec 2026)
+- The mortality form locked itself (`disabled={!!pending}`) whenever a saved entry with its request ID existed, including entries held for review. One mortality entry held as "A supporting photo is missing on this device" kept the supervisor's form disabled for good.
+- Rule: lock a form only while its entry is still sending. When its entry is held (`conflict`), start a fresh entry; the held one stays in the review list.
+- Every held entry needs a way out on the phone: "Enter again with a new photo" (mortality, missing photo) or "Remove from this phone" (anything except funding reviews), with a recovery copy under `farm_discarded_`.
+- Photos live in IndexedDB, saved entries in localStorage. Phones can clear IndexedDB under storage pressure, so request `navigator.storage.persist()` when saving a photo.
+- Test stand-ins for hooks must be stable (memoized) like the real ones, or the sync effect loops.
