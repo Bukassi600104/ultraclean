@@ -68,10 +68,10 @@ try{
    const pond=board.getByRole('link',{name:/55 counted · 21 Nov 2026/});
    assert.equal(new URL(await pond.getAttribute('href'),'http://localhost').searchParams.get('report_id'),'pond-count');
    await board.getByText('Counts from daily reports',{exact:true}).click();
-   const deaths=board.getByRole('link',{name:/Mortality (today|on)/i});assert.equal(await deaths.locator('strong').innerText(),'0');
+   const deaths=board.getByRole('link',{name:/^Mortality/i});assert.equal(await deaths.locator('strong').innerText(),'0');
    assert.doesNotMatch(await deaths.innerText(),/4 deaths/);
    const dailyScope=new URL(await deaths.getAttribute('href'),'http://localhost');
-   assert.equal(dailyScope.searchParams.get('from'),result.overview.to);assert.equal(dailyScope.searchParams.get('to'),result.overview.to);
+   assert.equal(dailyScope.searchParams.get('from'),result.overview.from);assert.equal(dailyScope.searchParams.get('to'),result.overview.to);
    assert.equal(dailyScope.hash,'#mortality-log');
    if(!supervisor)assert.equal(dailyScope.searchParams.get('period_id'),id);
    await board.getByText('Mortality in selected period',{exact:true}).click();

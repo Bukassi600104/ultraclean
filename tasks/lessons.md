@@ -116,3 +116,9 @@ This file is updated after corrections or non-obvious decisions to prevent repea
 - Every held entry needs a way out on the phone: "Enter again with a new photo" (mortality, missing photo) or "Remove from this phone" (anything except funding reviews), with a recovery copy under `farm_discarded_`.
 - Photos live in IndexedDB, saved entries in localStorage. Phones can clear IndexedDB under storage pressure, so request `navigator.storage.persist()` when saving a photo.
 - Test stand-ins for hooks must be stable (memoized) like the real ones, or the sync effect loops.
+
+## Final refusals must release the form; access refusals must not (16 Dec 2026)
+- Farm sales/expenses and feed kept an entry locked on a 403 even when the 403 was a farm rule that can never pass on retry (for example "Activity cannot predate your work start date"). `lib/farm-final-refusal.ts` now lists those rules; 400/404 are always final.
+- Do NOT treat every 403 as final. Property and Content only ever send 403 for "access required"; retrying after signing in again must still work. Check what the server actually sends before widening a rule (`grep` the routes' 403 messages).
+- Screens must say "the CEO": the farm request dialog still said "Send this request to the MD"; fixed with four other MD labels.
+- Test triage 16 Dec: most failing tests were outdated after deliberate UI changes (sidebar renames on 2 Dec, mortality tile on 7 Dec, request dialog on 2 Nov). Run the failing test on the previous commit before blaming the change. Tests that need a private PG file, a running server or a fresh build with test settings (`test-*-concurrency`, `test-primefield-*`, `test-manager-rollout-database`) cannot run here.

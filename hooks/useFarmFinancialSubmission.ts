@@ -1,5 +1,6 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
+import {farmRefusalIsFinal} from "@/lib/farm-final-refusal";
 import {useManagerFetch,useManagerStorageKey,useQueueIdentity} from "@/contexts/ManagerPeriodContext";
 import {isPendingFunding} from "@/lib/operations-cash-validation";
 // refused: the server clearly said no (for example, not enough in the wallet), so nothing was recorded.
@@ -30,7 +31,9 @@ export function useFarmFinancialSubmission<T=Record<string,string>>(namespace:st
     if(response.status===202){if(!isPendingFunding(result))throw Error("The funding-review response was incomplete. Keep and retry this saved entry.");localStorage.setItem(`${ownedKey}:funding-review:${saved.id}`,JSON.stringify({...saved,outcome:result}));}
     localStorage.removeItem(ownedKey);savedRef.current=null;setPending(null);window.dispatchEvent(new Event("operations-cash-updated"));
    }else {if(response.status===409){const refused={...saved,refused:true};try{localStorage.setItem(ownedKey,JSON.stringify(refused));}catch{}savedRef.current=refused;setPending(refused);}
-    if(response.status===400){localStorage.setItem(`${ownedKey}:rejected:${saved.id}`,JSON.stringify({...saved,outcome:result}));localStorage.removeItem(ownedKey);savedRef.current=null;setPending(null);}setError(result.error||"The saved entry could not be confirmed. Keep its original date and retry it.");}
+    // Final refusals (400, 404, and farm-rule 403s such as a date before the work start) cannot succeed on retry.
+    const final=farmRefusalIsFinal(response.status,result?.error);
+    if(final){localStorage.setItem(`${ownedKey}:rejected:${saved.id}`,JSON.stringify({...saved,outcome:result}));localStorage.removeItem(ownedKey);savedRef.current=null;setPending(null);}setError(result.error||"The saved entry could not be confirmed. Keep its original date and retry it.");}
    return response;
   }catch(e){if(alive.current&&currentKey.current===ownedKey&&(e as Error).name!=="AbortError")setError((e as Error).message);throw e;}finally{busy.current=false;}
  }
