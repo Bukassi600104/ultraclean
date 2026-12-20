@@ -526,8 +526,10 @@ The baseline is `63da08cab4d90468b4d8297c5202863f5d18a3a9`. The release uses a n
 - [x] Use posted, unreversed deaths for totals. Flag potential duplicates and late reports before another deduction.
 - [x] Restore sheep and ram options, support audited classification and link a prior removal to a confirmed sale.
 - [x] Check owner and supervisor workflows with isolated records at mobile and desktop widths.
-- [ ] Verify the deployment. Leave all live balances, assignments, counts, sales and outstanding decisions to the authorised users.
+- [x] Verify the preview build and production database migration. Leave all live balances, assignments, counts, sales and outstanding decisions to the authorised users.
 
 ### Review on 20 December
 
 The combined migration passed isolated checks for named ponds and vats, stocktake conflicts, overlapping deaths in either entry order, old requests and linked sales. The overview tests passed for both roles at four widths. Deployment must preserve all existing records. The vat split, the possible duplicate deaths and the payment for the earlier ram removal remain open.
+
+Preview ccf4b70 passed on Vercel. Supabase applied farm_count_safeguards as 20261220091142. Before and after checks matched across 24 existing tables. Both dashboard reads returned the same authorised inventory as before with the new cycle details. Seven database entry points were verified as service-only for the app. Neither review table received any entries.
