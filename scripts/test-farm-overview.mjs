@@ -74,12 +74,12 @@ try {
   const historicalReport={...report,from:earlier,to:today,records:{...report.records,farm_inventory_transactions:[{id:'legacy',product:'turkey',date:earlier,action:'mortality',quantity:4}]}};
   const historicalView=farmOverview({...stock,report:historicalReport,today,owed:'0',dailyReports:[]});
   assert.equal(historicalView.deathsOnEndDate,0);assert.equal(historicalView.mortality.total,4);
-  // Deaths written in daily reports count once per day: the larger of the reported and the recorded deaths.
+  // Keep pending observations separate from unreversed inventory deaths.
   const reportDeaths=(id,day,deaths,status='submitted')=>({id,report_date:day,status,sections:{template_version:3,area:'goats',observations:{deaths}}});
   const deathsView=farmOverview({...stock,report:{...historicalReport,records:{...historicalReport.records,
     farm_daily_reports:[reportDeaths('r1',earlier,2),reportDeaths('r2',today,3),reportDeaths('r3',today,1),reportDeaths('draft',today,9,'draft')]}},today,owed:'0',dailyReports:[]});
-  assert.equal(deathsView.deathsOnEndDate,4,'Report deaths show when not added to stock');
-  assert.equal(deathsView.deathsInPeriod,8,'Recorded 4 beats reported 2 earlier; 4 reported today; drafts ignored');
+  assert.equal(deathsView.deathsOnEndDate,0,'Pending deaths do not change the recorded day');
+  assert.equal(deathsView.deathsInPeriod,4,'The period and breakdown agree');
   assert.equal(deathsView.mortality.total,4,'The stock mortality list is unchanged');
   // Expenses waiting for the CEO to confirm funding are shown, not hidden.
   const fundingView=farmOverview({...stock,report:{...report,cash:{...report.cash,pending_expenses:[{id:'p1',status:'pending',amount:'1200.50',activity_date:today},{id:'p2',status:'posted',amount:'99',activity_date:today},{id:'p3',status:'pending',amount:'7',activity_date:'2000-01-01'},{id:'p4',status:'pending',amount:'50',activity_date:'2999-01-01'}]}},today,owed:'0',dailyReports:[]});
@@ -96,7 +96,7 @@ try {
   const goatRow=result.produce.find(p=>p.product==='goat');
   assert.ok(goatRow);assert.equal(goatRow.dailyCount?.quantity,9,'Goat daily report count sits next to the goat stock record');
   const fishRow=result.produce.find(p=>p.product==='catfish');
-  assert.ok(fishRow);assert.equal(fishRow.dailyCount?.quantity,55,'Catfish daily count adds each pond’s latest count');
+  assert.ok(fishRow);assert.equal(fishRow.dailyCount,undefined,'Pond counts cannot be used as a whole-farm count');
   assert.equal(result.debt,'50.20');
   assert.equal(result.requestCount,1);assert.equal(result.purchaseCount,1);assert.equal(result.purchaseAmount,'25.50');
   assert.equal(result.mortality.total,2);assert.deepEqual(result.dailyReports.map(r=>r.area),['farm1_pond2']);

@@ -1,4 +1,5 @@
-import {withManagerWrite} from "@/lib/manager-write-api";
+import {managerRpc,withManagerWrite} from "@/lib/manager-write-api";
+import { z } from "zod";
 import {managerReadResponse} from "@/lib/manager-read-api";
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@/lib/supabase/server";
@@ -78,7 +79,9 @@ async function legacyPOST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
   }
 
-  const parsed = farmInventoryTransactionSchema.safeParse(body);
+  const parsed = farmInventoryTransactionSchema.extend({
+    reviewed_deaths: z.array(z.string().uuid()).min(1).max(500).optional(),
+  }).safeParse(body);
 
   if (!parsed.success) {
     return NextResponse.json(
@@ -90,7 +93,12 @@ async function legacyPOST(request: NextRequest) {
   if (profile.role === "manager" && !["add", "mortality"].includes(parsed.data.action)) {
     return NextResponse.json({ error: "Request an inventory correction through the CEO" }, { status: 403 });
   }
-  const { data, error } = await farmWrite(profile, "inventory_transaction", "create", parsed.data, { requestId: parsed.data.request_id });
+  const { reviewed_deaths, ...payload } = parsed.data;
+  const { data, error } = reviewed_deaths
+    ? await managerRpc(supabase, "farm_separate_deaths_write", {
+        p_actor: profile.id, p_payload: payload, p_reviewed: reviewed_deaths, p_request_id: payload.request_id ?? null,
+      })
+    : await farmWrite(profile, "inventory_transaction", "create", payload, { requestId: payload.request_id });
 
   if (error) {
     return farmErrorResponse(error);

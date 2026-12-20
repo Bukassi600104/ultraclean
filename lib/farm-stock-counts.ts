@@ -13,4 +13,12 @@ export const storeSchema=z.discriminatedUnion('operation',[
 ]);
 export type StoreAsset={id:string;resource:'feed'|'supply'|'eggs'|'animals';label:string;quantity:number|null;unit:string;product?:string;revision?:number;opening_verified?:boolean;pack_size?:number|null;unit_cost_estimate?:string|null;coverage?:{days_left:string|null;usable_kg:string|null;window_from:string;window_to:string;recorded_days:number|null;reason:string|null;basis:string}};
 export type StockCount={id:string;date:string;created_at:string;resource:string;asset_id:string;quantity:number;unit:string;open_kg:number|null;system_quantity:number|null;label:string;actor_name:string|null;notes:string|null;estimated_loss_cost:string|null;decision:{decision:string;reason:string;created_at:string}|null};
-export type StoreData={area_observations?:PoultryObservation[];animal_assets?:StoreAsset[];assets:StoreAsset[];counts:StockCount[];egg_movements:{id:string;batch_id:string;date:string;quantity:number;kind:string;reason:string|null;created_at:string;actor_name:string|null;reversed:boolean}[];egg_sales:{id:string;batch_id:string;date:string;customer:string|null;quantity:number;returned:number}[];cost_basis:string};
+export type FishCycle={
+  start:string|null; end:string|null; opening:number|null; added:number|null; deaths:number|null;
+  sold:number|null; removed:number|null; remaining:number; check:boolean;
+};
+export type FishCycleData={
+  unallocated:number|null;
+  units:{id:string;site:string;name:string;area:string|null;cycles:FishCycle[]}[];
+};
+export type StoreData={fish_cycles?:FishCycleData;area_observations?:PoultryObservation[];animal_assets?:StoreAsset[];assets:StoreAsset[];counts:StockCount[];egg_movements:{id:string;batch_id:string;date:string;quantity:number;kind:string;reason:string|null;created_at:string;actor_name:string|null;reversed:boolean}[];egg_sales:{id:string;batch_id:string;date:string;customer:string|null;quantity:number;returned:number}[];cost_basis:string};

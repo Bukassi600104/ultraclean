@@ -6,7 +6,7 @@ import { useState, useEffect } from "react";
 import { toast } from "sonner";
 import { LIVESTOCK_PRODUCTS, farmDateToday } from "@/lib/farm-products";
 import { InventoryActivity } from "@/components/manager/InventoryActivity";
-import { ReportDeaths } from "@/components/farm/ReportDeaths";
+import { ReportDeaths, type ReportDeath } from "@/components/farm/ReportDeaths";
 import { Skull, Check } from "lucide-react";
 
 import {FarmBatchPicker} from '@/components/manager/FarmBatchPicker';
@@ -38,6 +38,12 @@ export default function MortalityPage() {
   const [dirty, setDirty] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
   const [requestId, setRequestId] = useState(() => crypto.randomUUID());
+  const [reports, setReports] = useState<ReportDeath[]>([]);
+  const [confirmation, setConfirmation] = useState("");
+  const related = reports.filter(r => (r.added_date ?? r.date) === date && r.product === product && r.added && !r.reversed && r.transaction_id);
+  const checkedIds = related.map(r => r.transaction_id!).sort();
+  const reviewKey = JSON.stringify([requestId, date, product, quantity, batchId, stockGroup, checkedIds]);
+  const needsCheck = related.length > 0 && confirmation !== reviewKey;
 
   useEffect(()=>{
     const restore=()=>{try{const raw=localStorage.getItem(draftKey);if(raw){const d=JSON.parse(raw);setDate(d.date);setProduct(d.product);setStockGroup(d.stockGroup);setBatchId(d.batchId||'');setQuantity(d.quantity);setCause(d.cause);setNotes(d.notes);setMediaIds(d.mediaIds||[]);setRequestId(d.requestId);setDirty(true);}}catch{setDraftError('Saved draft could not be read. Keep it for review.');}setRestored(true);};
@@ -51,11 +57,12 @@ export default function MortalityPage() {
   useEffect(()=>{if(!held)return;localStorage.removeItem(draftKey);setRequestId(crypto.randomUUID());setMediaIds([]);setQuantity('');setCause('');setNotes('');setDate(farmDateToday());setDirty(false);toast.info('Your earlier mortality entry is kept in the review list above. You can record new deaths now.');},[held,draftKey]);
   useEffect(()=>{const complete=(event:Event)=>{if((event as CustomEvent).detail?.requestId!==requestId)return;localStorage.removeItem(draftKey);setRequestId(crypto.randomUUID());setMediaIds([]);setQuantity('');setCause('');setNotes('');setDirty(false);};window.addEventListener('farm-records-synced',complete);return()=>window.removeEventListener('farm-records-synced',complete);},[draftKey,requestId]);
   async function handleSave() {
+    if (needsCheck) return toast.error('Check the deaths already recorded for this date first.');
     if (!quantity || !Number.isInteger(Number(quantity)) || Number(quantity)<=0) return toast.error('Enter a whole number of deaths');
     if (!mediaIds.length) return toast.error('Add a supporting photo before sending this mortality record');
     setSaving(true);
     try {
-      const result=await submitOrQueue('/api/farm/inventory/transaction',{request_id:requestId,product,...(batchId?{batch_id:batchId}:{stock_group_id:stockGroup||null}),action:'mortality',quantity:Number(quantity),date,reason:cause.trim()||'Unknown',notes:notes.trim()||undefined},{mediaIds});
+      const result=await submitOrQueue('/api/farm/inventory/transaction',{request_id:requestId,product,...(batchId?{batch_id:batchId}:{stock_group_id:stockGroup||null}),action:'mortality',quantity:Number(quantity),date,reason:cause.trim()||'Unknown',notes:notes.trim()||undefined,...(checkedIds.length ? { reviewed_deaths: checkedIds } : {})},{mediaIds});
       if(!result.success)throw Error(result.error);
       const waiting=identity&&getPendingItems(identity).find(item=>item.requestId===requestId);
       if(waiting){toast.info(waiting.conflict||'Saved on this phone. Upload pending.');return;}
@@ -125,13 +132,19 @@ export default function MortalityPage() {
       {draftError&&<p role="alert" className="text-sm text-red-700">{draftError}</p>}
       {pending&&<p role="status" className="rounded-xl border bg-amber-50 p-3 text-sm">{pending.conflict||'Saved on this phone. Upload pending. Keep this original dated entry for review.'}</p>}
 
-      <p className="text-sm text-gray-600">Deaths you write in a daily report are added here automatically. Only record deaths that are not in a daily report, so they are not counted twice.</p>
-      <button onClick={handleSave} disabled={saving||!!pending||photoBusy}
+      {related.length > 0 ? <div className="space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
+        <p>Daily reports already deducted {related.reduce((sum,r) => sum + Number(r.added_quantity), 0)} for this animal on {date}. Check the reports below before saving.</p>
+        <label className="flex min-h-11 items-center gap-3 font-semibold">
+          <input type="checkbox" className="h-5 w-5 shrink-0" checked={!needsCheck} onChange={e => setConfirmation(e.target.checked ? reviewKey : "")} />
+          I checked. These are additional deaths.
+        </label>
+      </div> : <p className="text-sm text-gray-600">Check the daily reports below. Enter each death only once.</p>}
+      <button onClick={handleSave} disabled={saving||!!pending||photoBusy||needsCheck}
         className="w-full flex items-center justify-center gap-2 rounded-2xl py-4 font-bold text-sm text-white disabled:opacity-60"
         style={{ backgroundColor: saving ? "#9ca3af" : "#dc2626" }}>
         {showSuccess ? <><Check className="h-5 w-5" />Recorded!</> : saving ? "Saving..." : "Record Mortality"}
       </button>
-      <ReportDeaths />
+      <ReportDeaths onRows={setReports} />
       <InventoryActivity action="mortality" refreshKey={requestId} />
     </div>
   );

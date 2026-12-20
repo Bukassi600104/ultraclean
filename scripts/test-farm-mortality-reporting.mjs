@@ -103,8 +103,10 @@ try {
   assert.equal(newRows.find(row => row.action === 'mortality').id, replacement.id);
 
   const renderHistory = movements => {
+    // Simulate InventoryActivity after fetch has completed (movements, error, loaded, range).
+    const state = [movements, false, true, null];
     const ui = typescriptLoader({
-      react: { ...React, useEffect: () => {}, useState: initial => [Array.isArray(initial) ? movements : initial, () => {}] },
+      react: { ...React, useEffect: () => {}, useState: () => [state.shift(), () => {}] },
       '@/contexts/ManagerPeriodContext': { useManagerFetch: () => {} },
       '@/components/manager/FarmCorrectionRequest': { FarmCorrectionRequest: () => React.createElement('button', null, 'Request correction') },
     });
