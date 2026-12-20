@@ -14,6 +14,8 @@ import {cashReceiver,cashDate} from "@/lib/operations-cash-validation";
 export const runtime = "nodejs";
 
 const saleItemSchema = z.object({
+  previous_removal_id: z.string().uuid().optional(),
+  previous_sale_confirmed: z.literal(true).optional(),
   customer_id:z.string().uuid().optional(),credit:z.boolean().optional(),
   amount_received:z.string().regex(/^(?:0|[1-9]\d{0,14})(?:\.\d{1,2})?$/, "Enter the amount received, with up to two decimal places").optional(),
   payment_date:cashDate.optional(),
@@ -92,7 +94,7 @@ async function legacyGET(request: NextRequest) {
   return NextResponse.json({ data, total: count });
 }
 
-async function legacyPOST(request: NextRequest) {
+async function legacyPOST(request: NextRequest, wholeFarm: boolean) {
   let profile;
   try {
     profile = await requireManager();
@@ -121,6 +123,22 @@ async function legacyPOST(request: NextRequest) {
   }
 
   const rows = parsed.data.map((item) => ({ ...item, pricing_basis: item.pricing_basis ?? (FARM_PRODUCTS.find(product => product.key === item.product)!.pricingBasis) }));
+  if (rows.some(row => row.previous_removal_id || row.previous_sale_confirmed)) {
+    if (!wholeFarm || profile.role !== "admin") return NextResponse.json({error: "Only the MD/Owner can match an earlier removal in the whole farm view."}, {status: 403});
+    const [row] = rows;
+    const requestId = request.headers.get("X-Request-ID") || (Array.isArray(body) ? body[0]?.request_id : null);
+    if (rows.length !== 1 || !row.previous_removal_id || !row.previous_sale_confirmed || row.product !== "ram"
+      || !row.customer_id || row.batch_id || row.stock_group_id || row.classification || row.pricing_basis !== "per_head"
+      || !Number.isSafeInteger(row.quantity) || !z.string().uuid().safeParse(requestId).success
+      || row.amount_received === undefined || row.credit === undefined || Number(row.amount_received) > 0 && (!row.cash_receiver || !row.payment_date)) {
+      return NextResponse.json({error: "Confirm the earlier removal and enter one sheep sale with the actual amount received."}, {status: 400});
+    }
+    const {data,error} = await managerRpc(supabase,"farm_link_livestock",{
+      p_actor: profile.id, p_operation: "sale", p_payload: row, p_request: requestId
+    });
+    if (error) return farmErrorResponse(error);
+    return NextResponse.json({data: data.rows}, {status: 201});
+  }
   if(rows.some(row=>(row.amount_received!==undefined||row.credit===true)&&!row.customer_id))return NextResponse.json({error:'Choose the customer before recording payment or credit'},{status:400});
   if(rows.some(row=>row.customer_id)){
     if(rows.some(row=>!row.customer_id))return NextResponse.json({error:'Choose a customer for each invoice'},{status:400});
@@ -165,4 +183,4 @@ export async function GET(request: NextRequest) {
 
 }
 
-export async function POST(request: NextRequest) { return withManagerWrite(request,"farm",()=>legacyPOST(request)); }
+export async function POST(request: NextRequest) { return withManagerWrite(request,"farm",scope=>legacyPOST(request,scope?.mode==="admin_all"&&!scope.periodId)); }

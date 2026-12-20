@@ -87,10 +87,11 @@ const creditRequestSchema=z.object({customerId:z.string().uuid(),key:z.string().
 type CreditRequest=z.infer<typeof creditRequestSchema>;
 const storedSale=z.object({
  requestId:z.string().uuid(),request:creditRequestSchema.nullable(),
- draft:z.object({form:formDraft,stockGroup:z.string(),receiver:z.string(),batchId:z.string(),eggBatchId:z.string(),customerId:z.string(),credit:z.boolean(),amountReceived:z.string().optional(),amountOwing:z.string().optional(),paymentDate:z.string()})
+ draft:z.object({previousRemovalId:z.string().optional(),form:formDraft,stockGroup:z.string(),receiver:z.string(),batchId:z.string(),eggBatchId:z.string(),customerId:z.string(),credit:z.boolean(),amountReceived:z.string().optional(),amountOwing:z.string().optional(),paymentDate:z.string()})
    .refine(d=>(d.amountReceived!==undefined)!==(d.amountOwing!==undefined))
 });
-type SaleDraft={amountReceived?:string;amountOwing?:string;paymentDate?:string;customerId?:string;credit?:boolean;form:FormValues;batchId?:string;eggBatchId?:string;stockGroup:string;receiver:string};
+type HistoricalRemoval={id:string;date:string;quantity:number;product:string;reason:string|null;notes:string|null};
+type SaleDraft={previousRemovalId?:string;amountReceived?:string;amountOwing?:string;paymentDate?:string;customerId?:string;credit?:boolean;form:FormValues;batchId?:string;eggBatchId?:string;stockGroup:string;receiver:string};
 
 type CreditEntry = {basis:'paid'|'owing';value:string};
 const validAmount = /^(?:0|[1-9]\d*)(?:\.\d{1,2})?$/;
@@ -146,6 +147,27 @@ function SaleForm({product}:{product:string}) {
   const [savedItems, setSavedItems] = useState<{ label: string; total: number }[]>([]);
   const [dirty, setDirty] = useState(false);
   const scope=useManagerPeriod(),personal=scope?.mode==="personal";
+  const canMatchRemoval = productKey === "ram" && scope?.mode === "admin_all" && !scope.periodId;
+  const [previousRemovalId,setPreviousRemovalId] = useState("");
+  const [removals,setRemovals] = useState<HistoricalRemoval[]>([]);
+  const [removalStatus,setRemovalStatus] = useState<"loading"|"loaded"|"error">("loading");
+  const [checkedHistory,setCheckedHistory] = useState(false);
+  const [newSaleChosen,setNewSaleChosen] = useState(false);
+  const chooseStock = canMatchRemoval && !previousRemovalId && !newSaleChosen && removals.length>0;
+  const previous = removals.find(row => row.id === previousRemovalId);
+  useEffect(() => {
+    if(!canMatchRemoval)return;
+    const controller = new AbortController();
+    setRemovalStatus("loading");
+    managerFetch("/api/farm/livestock/reclassify",{signal:controller.signal})
+      .then(async r => {
+        const response = await r.json();
+        if(!r.ok || !Array.isArray(response.data))throw Error();
+        if(!controller.signal.aborted){setRemovals(response.data);setRemovalStatus("loaded");}
+      })
+      .catch(() => {if(!controller.signal.aborted)setRemovalStatus("error");});
+    return () => controller.abort();
+  },[canMatchRemoval,managerFetch,requestId]);
   const legacyView=scope?.mode==='legacy'&&scope.periodId&&scope.actorId!==scope.managerId?':view:'+scope.periodId:'';
   const submission=useFarmFinancialSubmission<SaleDraft>("sale:"+productKey+legacyView);
   const [receiver,setReceiver]=useState("");
@@ -167,7 +189,7 @@ function SaleForm({product}:{product:string}) {
       const raw=localStorage.getItem(draftKey);
       if(raw){
         const stored=storedSale.parse(JSON.parse(raw)),d=stored.draft;
-        setForm(d.form);setStockGroup(d.stockGroup);setBatchId(d.batchId||'');setEggBatchId(d.eggBatchId||'');
+        setForm(d.form);setPreviousRemovalId(d.previousRemovalId||'');setStockGroup(d.stockGroup);setBatchId(d.batchId||'');setEggBatchId(d.eggBatchId||'');
         setReceiver(isFarmReceiverChoice(d.receiver)?d.receiver:'');setCustomerId(d.customerId);setCredit(d.credit);setCreditEntry(restoreCreditEntry(d));
         setPaymentDate(d.paymentDate);setRequestId(stored.requestId);setCreditRequest(stored.request);setDirty(true);
       }else{
@@ -182,7 +204,8 @@ function SaleForm({product}:{product:string}) {
       setRestored(true);
     }catch{draftFault.current=true;setDraftProblem('Your device could not open the saved sale. Restore access to device storage before saving.');}
   },[draftKey,productKey]);
-  const waitingDraft=useMemo(()=>({form,stockGroup,receiver,batchId,eggBatchId,customerId,credit,...(creditEntry.basis==='owing'?{amountOwing:creditEntry.value}:{amountReceived:creditEntry.value}),paymentDate}),[form,stockGroup,receiver,batchId,eggBatchId,customerId,credit,creditEntry,paymentDate]);
+  const waitingDraft=useMemo(()=>({...(previousRemovalId?{previousRemovalId}:{}),form,stockGroup,receiver,batchId,eggBatchId,customerId,credit,...(creditEntry.basis==='owing'?{amountOwing:creditEntry.value}:{amountReceived:creditEntry.value}),paymentDate}),[previousRemovalId,form,stockGroup,receiver,batchId,eggBatchId,customerId,credit,creditEntry,paymentDate]);
+  useEffect(()=>{setCheckedHistory(false);},[waitingDraft]);
   const persistDraft=useCallback((request:CreditRequest|null)=>{
     if(!draftKey||!restored||draftFault.current)throw Error('Wait for your saved sale to load before continuing.');
     localStorage.setItem(draftKey,JSON.stringify({requestId,request,draft:waitingDraft}));
@@ -211,7 +234,7 @@ function SaleForm({product}:{product:string}) {
     }
     finally{askLock.current=false;setAsking(false);}
   }
-  useEffect(()=>{if(!submission.pending)return;setForm(submission.pending.draft.form);setStockGroup(submission.pending.draft.stockGroup);setBatchId(submission.pending.draft.batchId||'');setEggBatchId(submission.pending.draft.eggBatchId||'');setReceiver(submission.pending.draft.receiver);setCustomerId(submission.pending.draft.customerId||'');setCredit(submission.pending.draft.credit||false);setCreditEntry(restoreCreditEntry(submission.pending.draft));setPaymentDate(submission.pending.draft.paymentDate||'');setRequestId(submission.pending.id);},[submission.pending]);
+  useEffect(()=>{if(!submission.pending)return;setForm(submission.pending.draft.form);setPreviousRemovalId(submission.pending.draft.previousRemovalId||'');setStockGroup(submission.pending.draft.stockGroup);setBatchId(submission.pending.draft.batchId||'');setEggBatchId(submission.pending.draft.eggBatchId||'');setReceiver(submission.pending.draft.receiver);setCustomerId(submission.pending.draft.customerId||'');setCredit(submission.pending.draft.credit||false);setCreditEntry(restoreCreditEntry(submission.pending.draft));setPaymentDate(submission.pending.draft.paymentDate||'');setRequestId(submission.pending.id);},[submission.pending]);
 
   useEffect(() => {
     if (!form.date) return;
@@ -248,6 +271,16 @@ function SaleForm({product}:{product:string}) {
 
   function validate(): string | null {
     if (!form.date) return "Select a date";
+    if (productKey === "ram" && !Number.isSafeInteger(Number(form.quantity))) return "Enter a whole number of sheep or rams.";
+    if (canMatchRemoval && removalStatus !== "loaded") return "Wait for the earlier stock check or refresh this page.";
+    if (chooseStock) return "Choose a new sale or the earlier removal before saving.";
+    if (productKey==="ram" && !previousRemovalId && !checkedHistory) return "Confirm these animals are still included in stock.";
+    if (previousRemovalId) {
+      if (!canMatchRemoval || removalStatus !== "loaded" || !previous) return "Check the earlier removal in Inventory before recording this sale.";
+      if (form.date > previous.date) return "Use the actual sale date on or before the stock removal.";
+      if (Number(form.quantity) !== Number(previous.quantity)) return "The quantity must match the earlier removal exactly.";
+      if (!checkedHistory) return "Check the earlier removal and confirm the payment details first.";
+    }
     if(draftFault.current)return "Restore access to your saved sale before continuing";
     if(credit&&!approved)return "Request or check the approved credit terms before saving this sale";
     if(customerId&&terms.customerId!==customerId)return "Choose an available customer before saving";
@@ -283,6 +316,7 @@ function SaleForm({product}:{product:string}) {
   const confirmSummary = (() => {
     const rows: { label: string; value: string }[] = [];
     rows.push({ label: "Date", value: form.date });
+    if(previous)rows.push({label:"Stock already removed",value:previous.date+" · No further deduction"});
     if (productKey === "crops") rows.push({ label: "Crop Type", value: form.crop_type });
     if (productKey === "catfish") {
       rows.push({ label: "No. of Fish", value: form.quantity });
@@ -313,7 +347,7 @@ function SaleForm({product}:{product:string}) {
       const payload: Record<string, unknown> = {
         date: form.date,
         product: eggsOnly?'eggs':productKey,
-        ...(eggBatchId?{}:batchId?{batch_id:batchId}:{stock_group_id:stockGroup||null}),
+        ...(previousRemovalId?{previous_removal_id:previousRemovalId,previous_sale_confirmed:true,amount_received:credit?amountReceived:saleTotal}:eggBatchId?{}:batchId?{batch_id:batchId}:{stock_group_id:stockGroup||null}),
         pricing_basis: config.pricingBasis,
         ...(productKey==='other'&&eggBatchId?{egg_batch_id:eggBatchId,other_product_name:'Eggs'}:{}),
         request_id: requestId,
@@ -346,11 +380,12 @@ function SaleForm({product}:{product:string}) {
       if (!persistedSale || !Number.isFinite(Number(persistedSale.total_amount))) throw new Error("Sale response did not include saved total");
       if(draftKey)localStorage.removeItem(draftKey);
       setCreditRequest(null);
+      setPreviousRemovalId("");setCheckedHistory(false);setNewSaleChosen(false);setRemovals([]);
       setSavedItems((prev) => [...prev, { label: config.label, total: Number(persistedSale.total_amount) }]);
       setDirty(false);setDraftProblem('');
       setRequestId(crypto.randomUUID());
       setForm((prev) => ({
-        date: prev.date,
+        date: previousRemovalId ? today : prev.date,
         quantity: "", kg: "", amount_per_kg: "", unit_price: "",
         crop_type: "", payment_method: prev.payment_method,
         customer_name: "", notes: "",
@@ -378,6 +413,11 @@ function SaleForm({product}:{product:string}) {
         </div>
         <p className="text-lg font-bold text-gray-900 mb-1">Day is Closed</p>
         <p className="text-sm text-gray-500 mb-4">{form.date} is closed. {dirty?"Your sale draft stays on this device. Ask the CEO to review the original sale date.":"Ask the CEO if a dated entry needs review."}</p>
+        {productKey==="ram" && <label className="mb-4 block text-sm">If you picked the wrong day, select the actual sale date
+          <input aria-label="Correct sale date" type="date" max={previous?.date||today}
+            className="mt-2 block min-h-11 w-full rounded-lg border p-2" value={form.date}
+            onChange={e=>{if(e.target.value){setDirty(true);setPaymentDate("");updateField("date",e.target.value);}}}/>
+        </label>}
         <button onClick={() => router.push(returnLink.href)} className="px-5 py-2.5 rounded-xl text-sm font-semibold text-white" style={{ backgroundColor: "#1b4332" }}>
           {returnLink.label}
         </button>
@@ -405,17 +445,41 @@ function SaleForm({product}:{product:string}) {
 
       {draftProblem&&<p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{draftProblem}</p>}
       {submission.error&&<p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-900">{submission.error}</p>}
-      {submission.pending&&<p className="rounded-xl bg-amber-50 p-4 text-sm">This sale is awaiting confirmation. Its original date and values are retained. Retry this saved sale before entering another here.</p>}
+      {submission.pending?.refused&&productKey==="ram"?<div className="rounded-xl bg-amber-50 p-4 text-sm">
+        The last attempt was refused. Check sales, receipts and stock before trying again.
+        <button type="button" disabled={saving} className="block min-h-11 font-semibold underline" onClick={()=>{
+          submission.discard();setRequestId(crypto.randomUUID());setCheckedHistory(false);setNewSaleChosen(false);setDirty(true);
+        }}>Return to the draft</button>
+      </div>:submission.pending&&<p className="rounded-xl bg-amber-50 p-4 text-sm">This sale is awaiting confirmation. Its original date and values are retained. Retry this saved sale before entering another here.</p>}
       <fieldset disabled={saving||asking||draftFault.current||!!submission.pending} className="min-w-0 space-y-4">
       {/* Form */}
       {productKey==='other'&&<FarmEggPicker value={eggBatchId} onChange={setEggBatchId} eggsOnly={eggsOnly} quantity={form.quantity}/>}
-      <FarmBatchPicker product={productKey} value={batchId} onChange={setBatchId} refreshKey={requestId}/>
-      {!batchId&&<LivestockGroupPicker product={productKey} value={stockGroup} onChange={setStockGroup} refreshKey={requestId} />}
+      {productKey==="ram" && !canMatchRemoval && <p className="rounded-xl bg-amber-50 p-3 text-sm">This sale takes animals out of stock. If they were already removed, ask the MD/Owner to match that removal in Sheep / Ram sales.</p>}
+      {canMatchRemoval && <div className="space-y-2 rounded-xl border bg-white p-4 text-sm">
+        <label className="block font-semibold">Which stock should this sale use?
+          <select className="mt-1 block min-h-11 w-full rounded-lg border p-2" value={chooseStock?"choose":previousRemovalId} onChange={e=>{
+            setPreviousRemovalId(e.target.value);setNewSaleChosen(!e.target.value);setStockGroup("");setBatchId("");
+            setPaymentDate("");updateField("date",e.target.value?"":today);
+          }}>
+            {chooseStock&&<option value="choose" disabled>Choose new or already removed</option>}
+            <option value="">New sale · deduct from current stock</option>
+            {previousRemovalId && !previous && <option value={previousRemovalId}>Earlier removal · check history</option>}
+            {removals.map(row=><option value={row.id} key={row.id}>Already removed · {row.date} · {row.quantity} under {row.product}</option>)}
+          </select>
+        </label>
+        {removalStatus==="error" ? <p role="alert">Could not check earlier removals. Refresh before recording an older sale.</p>
+          : removalStatus==="loading" ? <p>Checking earlier removals…</p>
+          : previous ? <p className="rounded-lg bg-amber-50 p-3 break-words">{previous.reason} {previous.notes} · Stock stays unchanged. Use the original sale date and exact quantity.</p>
+          : previousRemovalId ? <p role="alert">This removal is no longer available. Check recorded sales first.</p>
+          : <p>If stock already left, choose its earlier removal above. Only unmatched sheep sales with an explicit removal are listed.</p>}
+      </div>}
+      {!previousRemovalId&&<FarmBatchPicker product={productKey} value={batchId} onChange={setBatchId} refreshKey={requestId}/>}
+      {!previousRemovalId&&!batchId&&<LivestockGroupPicker product={productKey} value={stockGroup} onChange={setStockGroup} refreshKey={requestId} />}
       <div className="bg-white rounded-2xl p-5 border border-gray-100 space-y-4">
         {/* 1. Date */}
         <div>
           <label htmlFor="sale-date" className="text-sm font-semibold text-slate-700">Date</label>
-          <input id="sale-date" type="date" max={today}
+          <input id="sale-date" type="date" max={previous?.date||today}
             className="mt-1.5 w-full rounded-xl border border-gray-200 px-3.5 py-3 text-base focus:outline-none focus:border-gray-400"
             value={form.date} onChange={(e) => updateField("date", e.target.value)} />
         </div>
@@ -495,6 +559,7 @@ function SaleForm({product}:{product:string}) {
           <button type="button" className="min-h-11 text-left text-sm font-semibold text-emerald-900 underline" onClick={switchCreditEntry}>{creditEntry.basis==='paid'?'Enter unpaid amount instead':'Enter amount paid instead'}</button>
         </div>}
         {credit&&terms.customerId===customerId&&terms.outstanding!==null&&validCredit&&<p className="rounded-xl bg-amber-50 p-3 text-sm">Customer balance after this sale: <strong>{formatExactCurrency(sumMoney([terms.outstanding,unpaidAmount]),'NGN')}</strong></p>}
+
         <CashReceiverSelect business="farm" paymentDate={paymentDate||form.date} value={receiver} onChange={setReceiver} hidden={!hasPayment} disabled={saving||!!submission.pending}/>
         {hasPayment&&<div>
           <label className="text-sm font-semibold text-slate-700">Payment Method</label>
@@ -521,10 +586,14 @@ function SaleForm({product}:{product:string}) {
         </div>
       </div>
 
+        {productKey==="ram"&&!chooseStock&&<label className="flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-sm">
+          <input type="checkbox" className="mt-1 size-5 shrink-0" checked={checkedHistory} onChange={e=>setCheckedHistory(e.target.checked)}/>
+          {!previousRemovalId?<span>These animals are still included in stock. This sale will deduct them once.</span>:<span>I checked the sale and payment history. This is the same animal removal. I confirm {fmt(credit ? Number(amountReceived)||0 : computedTotal)} received. Neither the sale nor any payment has already been recorded.</span>}
+        </label>}
       </fieldset>
       {/* Buttons */}
       <div className="flex gap-2">
-        <button disabled={!submission.pending&&(asking||(credit&&!approved)||draftFault.current||waitingForSupervisor)} onClick={handleSavePress}
+        <button disabled={!!submission.pending?.refused&&productKey==="ram"||!submission.pending&&(saving||asking||(credit&&!approved)||draftFault.current||waitingForSupervisor)} onClick={handleSavePress}
           className="flex-1 rounded-2xl py-4 font-bold text-sm text-white transition-all active:scale-[0.98] disabled:opacity-50"
           style={{ backgroundColor: config.color }}>
           {submission.pending?"Retry saved sale":"Save Sale"}

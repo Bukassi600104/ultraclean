@@ -1,5 +1,5 @@
 import type { FarmInventoryTransaction } from '@/types';
-import { activeMortality, inventoryTransactionDay, mortalityByProduct } from './farm-inventory';
+import { mortalityByProduct } from './farm-inventory';
 import { farmProductLabel } from './farm-products';
 import type { PerformanceSource } from './farm-batch-performance';
 import type { StoreData } from './farm-stock-counts';
@@ -7,7 +7,7 @@ import type { PurchaseData } from './farm-purchases';
 import type { ManagerReportData, ReportRow } from './manager-reports';
 import { sumMoney } from './money';
 import { displayRecordValue } from './record-display';
-import { areaTitle, isAreaSections, reportArea } from './farm-report-areas';
+import { areaTitle, reportArea } from './farm-report-areas';
 import { feedStockLabel, feedStockLabelFromText } from './farm-feed-groups';
 
 type DailyCount = { quantity: number; date: string; parts: { label: string; quantity: number; date: string; reportId: string }[] };
@@ -41,21 +41,21 @@ export function farmOverview({ report, stores, purchases, currentPerformance, to
       latestCounts.set(observation.asset_id, observation);
     }
   }
-  // Latest daily report head count per animal: each pond's latest count added together for catfish;
-  // for goats, ram, cattle and pigs, the areas counted on that animal's latest count day.
-  const reportCounts = (stores.area_observations || []).flatMap(row => {
+  // The store read orders reports newest first, including corrections on the same day.
+  // A count for one pond, vat or sty is never a whole-product stocktake.
+  const areaCounts = (stores.area_observations || []).flatMap(row => {
     const area = reportArea(row.area), quantity = row.observations.animal_count;
     if (!area || typeof quantity !== 'number' || !Number.isSafeInteger(quantity) || quantity < 0 || row.date > today) return [];
-    const product = area.group === 'Catfish' ? 'catfish' : area.group === 'Piggery' ? 'pig' : area.key === 'goats' ? 'goat' : ['ram', 'cattle'].includes(area.key) ? area.key : null;
-    return product ? [{product, key: area.key, label: areaTitle(area), quantity, date: row.date, reportId: row.id}] : [];
+    return [{id: row.id, date: row.date, area, quantity}];
   });
   const dailyCounts = new Map<string, DailyCount>();
-  for (const product of Array.from(new Set(reportCounts.map(r => r.product)))) {
-    const rows = reportCounts.filter(r => r.product === product), latest = new Map<string, typeof rows[number]>();
-    if (product === 'catfish') for (const r of rows) { const p = latest.get(r.key); if (!p || r.date > p.date) latest.set(r.key, r); }
-    else { const day = rows.reduce((d, r) => r.date > d ? r.date : d, ''); for (const r of rows) if (r.date === day && !latest.has(r.key)) latest.set(r.key, r); }
-    const parts = Array.from(latest.values()).sort((a, b) => a.label.localeCompare(b.label)).map(({label, quantity, date, reportId}) => ({label, quantity, date, reportId}));
-    dailyCounts.set(product, {quantity: parts.reduce((n, r) => n + r.quantity, 0), date: parts.reduce((d, r) => r.date > d ? r.date : d, ''), parts});
+  for (const { area, id, quantity, date } of areaCounts) {
+    if (!['goats', 'ram', 'cattle'].includes(area.key)) continue;
+    const product = area.key === 'goats' ? 'goat' : area.key;
+    const previous = dailyCounts.get(product);
+    if (!previous || date > previous.date) {
+      dailyCounts.set(product, { quantity, date, parts: [{ label: areaTitle(area), quantity, date, reportId: id }] });
+    }
   }
   const produce: Quantity[] = Array.from(quantities, ([product, amount]) => {
     const stockId = stockIds.get(product), last = stockId && latestCounts.get(stockId);
@@ -71,11 +71,6 @@ export function farmOverview({ report, stores, purchases, currentPerformance, to
     const known = eggStores.every(a => a.opening_verified && a.quantity != null);
     produce.push({label: 'Eggs in store', amount: known ? eggStores.reduce((n, a) => n + Number(a.quantity), 0) : null, unit: 'eggs'});
   }
-  const areaCounts = (stores.area_observations || []).flatMap(row => {
-    const area = reportArea(row.area), quantity = row.observations.animal_count;
-    if (!area || typeof quantity !== 'number' || !Number.isSafeInteger(quantity) || quantity < 0 || row.date > today) return [];
-    return [{id: row.id, date: row.date, area, quantity}];
-  });
   const landAnimals = areaCounts.filter(({area}) => ['goats', 'ram', 'cattle'].includes(area.key) || area.group === 'Piggery')
     .map(({area, ...reading}) => ({...reading, area: area.key, label: area.key === 'ram' ? 'Rams' : area.name}));
   const latestPondCounts = new Map<string, { id: string; date: string; label: string; quantity: number }>();
@@ -118,19 +113,10 @@ export function farmOverview({ report, stores, purchases, currentPerformance, to
   const feedUsed=feed.reduce((n,f)=>n+f.fedBags,0);
   const movements = (report.records.farm_inventory_transactions || []) as unknown as FarmInventoryTransaction[];
   const mortality = mortalityByProduct(movements, report);
-  // Deaths per day: the larger of the deaths recorded in stock and the deaths written in that day's
-  // submitted daily reports, so a death written in a report counts once, whether or not it was added to stock.
-  const reportedDeaths = new Map<string, number>();
-  for (const r of report.records.farm_daily_reports || []) {
-    const day = String(r.report_date || ''), deaths = isAreaSections(r.sections) ? r.sections.observations?.deaths : null;
-    if (r.status !== 'submitted' || r.voided_at || !day || day < report.from || day > report.to || typeof deaths !== 'number' || !(deaths > 0)) continue;
-    reportedDeaths.set(day, (reportedDeaths.get(day) ?? 0) + deaths);
-  }
-  const recordedDeaths = (day: string) => mortalityByProduct(movements, {from: day, to: day}).total;
-  const deathDays = new Set([...Array.from(reportedDeaths.keys()), ...activeMortality(movements).map(inventoryTransactionDay).filter((d): d is string => !!d && d >= report.from && d <= report.to)]);
-  const deathsOn = (day: string) => Math.max(recordedDeaths(day), reportedDeaths.get(day) ?? 0);
-  const deathsInPeriod = Array.from(deathDays).reduce((total, day) => total + deathsOn(day), 0);
-  const deathsOnEndDate = deathsOn(report.to);
+  // Use the same posted movements as Inventory and CEO reports. Pending observations
+  // may describe those very same deaths and are shown separately for review.
+  const deathsInPeriod = mortality.total;
+  const deathsOnEndDate = mortalityByProduct(movements, {from: report.to, to: report.to}).total;
   // Costs the managers recorded that wait for the CEO to confirm funding are not in the posted expenses yet.
   // They stay open until confirmed, so every one dated up to the end of the view is shown, including earlier ones.
   const awaitingFunding = (report.cash?.pending_expenses || []).filter(e => e.status === 'pending' && e.activity_date <= report.to);
@@ -154,6 +140,7 @@ export function farmOverview({ report, stores, purchases, currentPerformance, to
   const animalStock = produce.filter(p => ['fish', 'animals', 'birds'].includes(p.unit));
   const stockTotal = animalStock.some(p => p.amount != null) ? animalStock.reduce((n, p) => n + Number(p.amount ?? 0), 0) : null;
   return {
+    fishCycles: stores.fish_cycles,
     from: report.from, to: report.to, today, produce, stockTotal, livestockCount, pondCounts, feed, feedUsed, feedTypesComplete:newerFeed!==null, mortality, deathsOnEndDate, deathsInPeriod, sales: report.farm.revenue, collected: report.farm.collections,
     expenses: report.farm.total_expenses, expensesAwaitingFunding: sumMoney(awaitingFunding.map(e => e.amount)), expensesAwaitingFundingCount: awaitingFunding.length, funds: report.farm.closing_balance, debt: owed,
     requestCount: requests.length, purchaseCount: pending.length, purchaseAmount: sumMoney(pending.map(p => p.total_exact)),

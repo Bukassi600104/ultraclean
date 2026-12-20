@@ -15,7 +15,7 @@ const reportId=r=>r.id||r.report?.id||r.data?.id;
 try{
  await periodWrite(db,ids.admin,'activate');
  const period=await scalar(db,"select id from manager_periods where manager_id=$1 and business='farm'",[ids.farm]);
- for(const [product,quantity] of [['catfish',500],['chicken',40]]){
+ for(const [product,quantity] of [['catfish',500],['chicken',40],['goat',11]]){
   await scalar(db,"select farm_v2_write($1,'inventory_transaction','create',$2::jsonb,null,null,$3)",[ids.admin,json({date:yesterday,product,action:'add',quantity}),crypto.randomUUID()]);
   const id=await scalar(db,'select id from farm_inventory where product=$1',[product]);
   await periodWrite(db,ids.admin,'assign',{period_id:period,assets:[{resource:'farm_inventory',record_id:id}]});
@@ -47,23 +47,43 @@ try{
  await rejects(()=>addDeaths(ids.farm,pen),'22023','Choose chickens or turkeys');
  eq((await addDeaths(ids.admin,pen,'chicken')).product,'chicken');eq(await stock('chicken'),38);
 
- // Bimbo accepts a daily head count. Anything recorded after the count date is allowed for.
+ // Preserve category stock when a single pond or a mixed-day sum is presented.
  const catfishId=await scalar(db,"select id from farm_inventory where product='catfish'");
- await rejects(()=>accept(ids.farm,{stock_id:catfishId,count_date:yesterday,quantity:450}),'42501','Only Bimbo accepts');
- const key=crypto.randomUUID();
- const accepted=await accept(ids.admin,{stock_id:catfishId,count_date:yesterday,quantity:450},key);
- eq(accepted.status,'accepted');eq(Number(accepted.quantity),445,'450 counted yesterday, 5 died today');
- eq(await stock('catfish'),445);
- eq(Number((await accept(ids.admin,{stock_id:catfishId,count_date:yesterday,quantity:450},key)).quantity),445,'A retry does not post again');
- eq(await stock('catfish'),445);
- const decision=await scalar(db,'select decision from farm_stock_count_decisions d join farm_stock_counts c on c.id=d.count_id where c.asset_id=$1',[catfishId]);eq(decision,'approve');
- // Same-day count needs nothing added.
- eq(Number((await accept(ids.admin,{stock_id:catfishId,count_date:today,quantity:440})).quantity),440);eq(await stock('catfish'),440);
- await rejects(()=>accept(ids.admin,{stock_id:catfishId,count_date:today,quantity:2.5}),'22023','Whole counts only');
- eq(Number((await accept(ids.admin,{stock_id:catfishId,count_date:yesterday,quantity:450})).quantity),445,'Earlier count corrections are not farm movements');eq(await stock('catfish'),445);
+ const mixed={stock_id:catfishId,count_date:today,quantity:480};
+ await rejects(()=>accept(ids.farm,mixed),'42501','Only the owner accepts');
+ await rejects(()=>accept(ids.admin,mixed),'P0409','Area counts never replace category stock');
+ eq(await stock('catfish'),495);
 
+ const goatId=await scalar(db,"select id from farm_inventory where product='goat'");
+ const count={stock_id:goatId,count_date:yesterday,quantity:9};
+ const key=crypto.randomUUID();
+ await rejects(()=>accept(ids.admin,count),'P0409','No matching report');
+ await report(ids.farm,'goats',{animal_count:9},yesterday);
+ await rejects(()=>accept(ids.admin,{...count,quantity:8}),'P0409','Quantity must match report');
+ await rejects(()=>accept(ids.admin,{...count,quantity:2.5}),'22023','Whole counts only');
+ await scalar(db,"select farm_v2_write($1,'inventory_transaction','create',$2::jsonb,null,null,$3)",[ids.admin,json({date:today,product:'goat',action:'add',quantity:1}),crypto.randomUUID()]);
+ const request=await scalar(db,"select farm_v2_write($1,'request','request',$2::jsonb,null,null,$3)",[ids.farm,json({record_type:'inventory',record_id:goatId,requested_change:{description:'Earlier target'},reason:'Old count'}),crypto.randomUUID()]);
+ const accepted=await accept(ids.admin,count,key);
+ eq(accepted.status,'accepted');eq(Number(accepted.quantity),10,'9 counted yesterday, 1 added today');
+ eq(await stock('goat'),10);
+ eq(await accept(ids.admin,count,key),accepted,'A retry does not post again');
+ await rejects(()=>accept(ids.admin,count),'P0409','A newer approved count blocks repeat acceptance');
+ eq(await scalar(db,"select decision from farm_stock_count_decisions d join farm_stock_counts c on c.id=d.count_id where c.asset_id=$1",[goatId]),'approve');
+ const decide=(operation,changes={})=>scalar(db,"select farm_v2_write($1,'request',$2,$3::jsonb,$4,'Reviewed count',$5)",[ids.admin,operation,json({operation:'update',changes}),request.id,crypto.randomUUID()]);
+ await rejects(()=>decide('apply',{target_quantity:0,expected_current_stock:10,date:today}),'P0409','Old correction cannot undo an approved count');
+ eq(await stock('goat'),10,'Blocked change rolls back');
+ eq((await decide('decline')).status,'declined','Owner can decline an older request');
+ eq(await stock('goat'),10);
+
+ const ramId=await scalar(db,"select id from farm_inventory where product='ram'");
+ await periodWrite(db,ids.admin,'assign',{period_id:period,assets:[{resource:'farm_inventory',record_id:ramId}]});
+ await report(ids.farm,'goats',{animal_count:9});
+ await report(ids.farm,'ram',{animal_count:1});
+ await rejects(()=>accept(ids.admin,{stock_id:ramId,count_date:today,quantity:1}),'P0409','Both animal types must be reviewed together');
+ eq(await stock('ram'),0);
+ eq(await stock('goat'),10);
  // Earlier movements are untouched; every change is a new logged row.
  const after=JSON.parse(await scalar(db,"select jsonb_agg(to_jsonb(t) order by id)::text from farm_inventory_transactions t"));
  for(const row of JSON.parse(before))eq(after.find(r=>r.id===row.id),row);
- console.log(`PASS ${checks} daily report deaths and count checks: added once to mortality, retries, privacy, poultry choice, Bimbo accepts a count allowing later deaths, history untouched`);
+ console.log(`PASS ${checks} daily report deaths and count checks: added once to mortality, retries, privacy, poultry choice, Bimbo accepts a count allowing later movements, history untouched`);
 }finally{await db.close?.();}

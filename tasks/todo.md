@@ -518,3 +518,16 @@ The baseline is `63da08cab4d90468b4d8297c5202863f5d18a3a9`. The release uses a n
 - Cause: a stale daily-report save raised "Record changed; refresh" as SQLSTATE 40001; PostgREST retried it once a second from 8 Dec ~00:05 UTC, filled the API connection pool and blocked logins and saves.
 - Fix: migration `20261209002024_stop_conflict_retries.sql` (24 functions now raise P0409); app treats P0409 like 40001 (commit 49bbb2b). Last loop error 00:20:26 UTC, two seconds after release.
 - [x] Larry and Olanrewaju combined (9 Dec, CEO approved): ₦50,000 handed over from the Olanrewaju holder to Larry, dated 2 Nov, with the reason recorded. Olanrewaju is now ₦0 and no longer offered as a payer; Larry holds ₦1,757,000. Original 2 Nov entry kept for audit.
+
+## 18 Dec 2026 — Stock and mortality safeguards
+
+- [x] Keep a dated reading per pond, vat and livestock area. Block unsafe whole-stock approvals, including on outdated clients.
+- [x] Group fish stock by farm and production cycle. Show quantities whose location is unknown separately.
+- [x] Use posted, unreversed deaths for totals. Flag potential duplicates and late reports before another deduction.
+- [x] Restore sheep and ram options, support audited classification and link a prior removal to a confirmed sale.
+- [x] Check owner and supervisor workflows with isolated records at mobile and desktop widths.
+- [ ] Verify the deployment. Leave all live balances, assignments, counts, sales and outstanding decisions to the authorised users.
+
+### Review on 20 December
+
+The combined migration passed isolated checks for named ponds and vats, stocktake conflicts, overlapping deaths in either entry order, old requests and linked sales. The overview tests passed for both roles at four widths. Deployment must preserve all existing records. The vat split, the possible duplicate deaths and the payment for the earlier ram removal remain open.

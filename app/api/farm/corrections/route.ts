@@ -17,6 +17,22 @@ async function legacyGET(request: NextRequest) {
   if (profile.role !== "admin") query = query.eq("requested_by", profile.id);
   const { data, error, count } = await query;
   if (error) return farmErrorResponse(error);
+  // Only the whole-farm admin view can act on inventory requests.
+  const latest = new Map<string,{date:string;approvedAt:number}>();
+  const stock = (data ?? []).filter(row => profile.role === 'admin' && row.record_type === 'inventory' && row.status === 'pending');
+  if (stock.length) {
+    const counts = await db.from('farm_stock_counts')
+      .select('asset_id,date,decision:farm_stock_count_decisions!inner(decision,created_at)')
+      .eq('resource','animals').eq('decision.decision','approve').in('asset_id',stock.map(row => row.record_id));
+    if (counts.error) return farmErrorResponse(counts.error);
+    for (const count of counts.data || []) {
+      const decision = Array.isArray(count.decision) ? count.decision[0] : count.decision;
+      const approvedAt = Date.parse(decision?.created_at);
+      if (approvedAt > (latest.get(count.asset_id)?.approvedAt ?? 0)) {
+        latest.set(count.asset_id,{date:count.date,approvedAt});
+      }
+    }
+  }
   const rows = await Promise.all((data ?? []).map(async row => {
     const table = FARM_RECORD_TABLES[row.record_type as FarmRecordType];
     if (!table) return row;
@@ -25,10 +41,11 @@ async function legacyGET(request: NextRequest) {
       db.from("profiles").select("name").eq("id",row.requested_by).maybeSingle(),
     ]);
     if (targetError) throw targetError;
-    return { ...row, current_record: record, requester_name: actor?.name ?? null };
+    const newer = row.record_type === 'inventory' && row.status === 'pending' ? latest.get(row.record_id) : null;
+    return { ...row, newer_count_date: newer && newer.approvedAt > Date.parse(row.requested_at) ? newer.date : null, current_record: record, requester_name: actor?.name ?? null };
   })).catch(() => null);
   if (!rows) return NextResponse.json({ error: "Unable to load correction targets" }, { status: 500 });
-  return NextResponse.json({ data: rows, total: count });
+  return NextResponse.json({ data: rows, total: count }, { headers: {"Cache-Control":"private, no-store"} });
 }
 const schema = z.object({ record_type: farmRecordTypeSchema.exclude(["fund"]), record_id: z.string().uuid(), requested_change: z.record(z.string(), z.unknown()).refine(value => JSON.stringify(value).length <= 4000), reason: z.string().trim().min(1).max(1000), request_id: z.string().uuid().optional() });
 async function legacyPOST(request: NextRequest) {

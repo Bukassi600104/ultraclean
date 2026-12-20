@@ -4,6 +4,7 @@ import { ReportDeaths } from "@/components/farm/ReportDeaths";
 
 import Link from 'next/link';
 import { LivestockInventoryBreakdown } from "@/components/manager/LivestockInventoryBreakdown";
+import { LivestockSpeciesCorrection } from "@/components/manager/LivestockSpeciesCorrection";
 import { useEffect, useState } from "react";
 import { DashboardHeader, DashboardReadError } from "@/components/dashboard/DashboardHeader";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -110,6 +111,7 @@ export default function FarmInventoryPage() {
       <div className="mx-auto w-full p-4 lg:p-8 space-y-6 max-w-7xl">
       <Link className="inline-flex min-h-11 items-center font-semibold text-emerald-900 underline" href={'/dashboard/farm/stores?view=animals'+(periodId?'&period_id='+encodeURIComponent(periodId):'')}>Review physical animal counts</Link>
       {periodId!==null&&<LivestockInventoryBreakdown canManage={!periodId} refreshKey={refresh} periodId={periodId}/>}
+      {periodId===""&&!isLoading&&<LivestockSpeciesCorrection inventory={inventory} onSaved={()=>setRefresh(value=>value+1)}/>}
         
 
         <Tabs value={selectedTab} onValueChange={setSelectedTab}>

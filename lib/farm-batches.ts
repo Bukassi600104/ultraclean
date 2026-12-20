@@ -8,7 +8,7 @@ const allocation={batch_id:z.string().uuid(),quantity:z.number().int().min(1).ma
 const retry={request_id:z.string().uuid()};
 export const batchWriteSchema=z.discriminatedUnion('operation',[
  z.object({...retry,operation:z.literal('site'),payload:z.object({name:z.string().trim().min(1).max(120)}).strict()}).strict(),
- z.object({...retry,operation:z.literal('batch'),payload:z.object({site_id:z.string().uuid(),name:z.string().trim().min(1).max(120),kind:z.enum(['flock','pond','pen','herd']),product:z.enum(['catfish','chicken','turkey','pig','goat','cattle']),stock_group_id:z.string().uuid().nullable().optional()}).strict()}).strict(),
+ z.object({...retry,operation:z.literal('batch'),payload:z.object({site_id:z.string().uuid(),name:z.string().trim().min(1).max(120),kind:z.enum(['flock','pond','pen','herd']),product:z.enum(['catfish','chicken','turkey','pig','goat','ram','cattle']),stock_group_id:z.string().uuid().nullable().optional()}).strict()}).strict(),
  z.object({...retry,operation:z.literal('allocate'),payload:z.object(allocation).strict()}).strict(),
  z.object({...retry,operation:z.literal('transfer'),payload:z.object({...allocation,to_batch_id:z.string().uuid()}).strict()}).strict(),
 ]);

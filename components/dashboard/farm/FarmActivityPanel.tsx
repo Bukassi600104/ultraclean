@@ -126,10 +126,19 @@ export function FarmAdminCorrection({recordType,record,onSaved,requestId,buttonL
     </DialogContent></Dialog></>;
 }
 
-type RequestRow={id:string;record_type:string;record_id:string;requested_at:string;status:string;reason:string;requested_change:FarmRecord;current_record:FarmRecord|null;requester_name?:string};
+type RequestRow={id:string;newer_count_date?:string|null;record_type:string;record_id:string;requested_at:string;status:string;reason:string;requested_change:FarmRecord;current_record:FarmRecord|null;requester_name?:string};
 type ActivityRow={id:string;record_type:string;operation:string;record_date?:string;happened_at:string;reason?:string;actor?:{name?:string};actor_id:string;before_value:FarmRecord|null;after_value:FarmRecord|null};
 export function FarmActivityPanel({onSaved}:{onSaved?:()=>void} = {}){
   const [open,setOpen]=useState(false);const [requests,setRequests]=useState<RequestRow[]>([]);const [activity,setActivity]=useState<ActivityRow[]>([]);const [loading,setLoading]=useState(false);const [page,setPage]=useState(1);const [hasMore,setHasMore]=useState(false);
+  useEffect(() => {
+    if (window.location.hash === "#corrections") {
+      setOpen(true);
+      void load();
+      document.getElementById("corrections")?.scrollIntoView();
+    }
+    // Initial deep link only. Loading more pages must not reset the list.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   async function load(nextPage=1){setLoading(true);try{
     const responses=await Promise.all([fetch(`/api/farm/corrections?page=${nextPage}`),fetch(`/api/farm/activity?page=${nextPage}`)]);
     const [r,a]=await Promise.all(responses.map(async response=>{const data=await response.json();if(!response.ok)throw new Error(data.error);return data;}));
@@ -140,7 +149,12 @@ export function FarmActivityPanel({onSaved}:{onSaved?:()=>void} = {}){
   return <section className="border rounded-xl p-4 bg-white"><Button variant="outline" onClick={()=>{setOpen(!open);if(!open)void load();}}> {open?"Hide Activity":"View Activity"}</Button>
     {open&&<div className="mt-4 space-y-5"><p className="text-sm text-gray-500">Review correction requests and changes recorded from V2 onward. Legacy details appear only where known.</p>
       <h3 className="font-semibold">Correction requests</h3>{!requests.length&&!loading&&<p className="text-sm text-gray-500">No requests recorded.</p>}
-      {requests.map(request=><div key={request.id} className="border rounded-lg p-3 space-y-2"><p className="font-medium capitalize">{label(request.record_type)} · {request.status}</p><p className="text-xs text-gray-500">{request.requester_name||"Recorded user"} · {timestamp(request.requested_at)}</p><p className="text-sm">{String(request.requested_change.description??request.requested_change.action??"Correction requested")}</p><p className="text-sm">Reason: {request.reason}</p>{request.status==='pending'&&request.current_record&&<div className="flex gap-2"><FarmAdminCorrection recordType={request.record_type} record={request.current_record} requestId={request.id} onSaved={()=>{void load();onSaved?.();}}/><Button variant="outline" size="sm" onClick={()=>void decline(request)}>Decline</Button></div>}</div>)}
+      {requests.map(request=><div key={request.id} className="border rounded-lg p-3 space-y-2"><p className="font-medium capitalize">{label(request.record_type)} · {request.status}</p><p className="text-xs text-gray-500">{request.requester_name||"Recorded user"} · {timestamp(request.requested_at)}</p><p className="text-sm">{String(request.requested_change.description??request.requested_change.action??"Correction requested")}</p><p className="text-sm">Reason: {request.reason}</p>
+      {request.newer_count_date && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-950">
+        A newer count was approved for {request.newer_count_date}. This request cannot replace it.
+        {" "}<a className="underline" href={"/dashboard/farm/stores?view=animals#stock-"+encodeURIComponent(request.record_id)}>Check the current count</a> before declining the old request.
+      </p>}
+      {request.status==='pending'&&request.current_record&&<div className="flex gap-2">{!request.newer_count_date&&<FarmAdminCorrection recordType={request.record_type} record={request.current_record} requestId={request.id} onSaved={()=>{void load();onSaved?.();}}/>}<Button variant="outline" size="sm" onClick={()=>void decline(request)}>Decline</Button></div>}</div>)}
       <h3 className="font-semibold">Activity history</h3>{!activity.length&&!loading&&<p className="text-sm text-gray-500">No V2 activity recorded.</p>}
       {activity.map(entry=>{const before=entry.before_value??{};const after=entry.after_value??{};const keys=Object.keys(after).filter(key=>!isInternalField(key)&&key!=='correction_of'&&JSON.stringify(before[key])!==JSON.stringify(after[key]));return <div key={entry.id} className="border rounded-lg p-3 space-y-1"><p className="font-medium capitalize">{label(entry.record_type)} · {displayFieldName(entry.operation)}</p><p className="text-xs text-gray-500">{entry.actor?.name||"Recorded user"} · {timestamp(entry.happened_at)}{entry.record_date?` · Record date ${entry.record_date}`:""}</p>{entry.reason&&<p className="text-sm">Reason: {entry.reason}</p>}<dl className="text-xs space-y-1">{keys.map(key=><div key={key}><dt className="inline capitalize font-medium">{label(key)}: </dt><dd className="inline break-words">{entry.before_value?`${display(before[key])} → `:""}{display(after[key])}</dd></div>)}</dl></div>;})}
       {loading&&<p className="text-sm">Loading...</p>}{hasMore&&<Button variant="outline" disabled={loading} onClick={()=>void load(page+1)}>Load more</Button>}

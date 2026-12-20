@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import {createServer} from 'node:http';
 import {createRequire} from 'node:module';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
@@ -26,7 +25,7 @@ const scopeSource=[
 ].join('');
 const mocks={
   'next/link':"import React from 'react';export default function Link(p){return <a {...p}/>;}",
-  'next/navigation':"export const useRouter=()=>({push(){}});export const usePathname=()=>location.pathname;export const useParams=()=>({product:'goat'});",
+  'next/navigation':"export const useRouter=()=>({push(){}});export const usePathname=()=>location.pathname;export const useParams=()=>({product:new URLSearchParams(location.search).get('product')||'goat'});",
   '@/contexts/AuthContext':"const role=new URLSearchParams(location.search).get('mode')==='manager'?'manager':'admin';export const useAuth=()=>({profile:{id:"+JSON.stringify(owner)+",role}});",
   '@/contexts/ManagerPeriodContext':scopeSource,
   '@/hooks/useOfflineSync':"export const useOfflineSync=()=>({isSyncing:false,submitOrQueue:async(endpoint,body)=>{window.saved.push({endpoint,body});return {success:true}}});",
@@ -35,22 +34,18 @@ const fixture=[
   "import React from 'react';import {createRoot} from 'react-dom/client';",
   "import {CreditForm} from './components/manager/FarmCredit';",
   "import {FarmAdminCorrection} from './components/dashboard/farm/FarmActivityPanel';",
+  "import {LivestockSpeciesCorrection} from './components/manager/LivestockSpeciesCorrection';",
   "import SaleProductPage from './app/(manager)/manager/sales/[product]/page';",
   "window.saved=[];const credit="+JSON.stringify(credit)+";",
   "const sale={id:"+JSON.stringify(customer)+",revision:0,date:'2026-11-12',product:'goat',pricing_basis:'per_head',unit_price:100,quantity:1};",
-  "const root=createRoot(document.getElementById('root'));window.renderFixture=()=>root.render(location.pathname==='/correction'?",
+  "const root=createRoot(document.getElementById('root'));window.renderFixture=()=>root.render(location.pathname==='/species'?<LivestockSpeciesCorrection inventory={[{product:'goat',current_stock:7},{product:'ram',current_stock:0}]} onSaved={()=>window.speciesSaved=true}/>:location.pathname==='/correction'?",
   "<FarmAdminCorrection recordType='sale' record={sale}/>:location.pathname==='/sale'?<SaleProductPage/>:<CreditForm operation='receipt' data={credit} onSaved={()=>{}}/>);window.renderFixture();",
 ].join('');
 const bundle=await build({stdin:{contents:fixture,resolveDir:process.cwd(),loader:'tsx'},bundle:true,write:false,platform:'browser',format:'iife',jsx:'automatic',alias:{'@':process.cwd()},define:{'process.env.NODE_ENV':'"development"'},plugins:[{name:'isolated-session',setup(builder){
   builder.onResolve({filter:/^(next\/|@\/)/},args=>Object.hasOwn(mocks,args.path)?{path:args.path,namespace:'fixture'}:null);
   builder.onLoad({filter:/.*/,namespace:'fixture'},args=>({contents:mocks[args.path],loader:'jsx',resolveDir:process.cwd()}));
 }}]});
-const server=createServer((request,response)=>{
-  if(request.url==='/bundle.js'){response.setHeader('Content-Type','text/javascript');response.end(bundle.outputFiles[0].text);}
-  else {response.setHeader('Content-Type','text/html');response.end('<meta name="viewport" content="width=device-width,initial-scale=1"><main id="root"></main><script src="/bundle.js"></script>');}
-});
-await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
-const origin='http://127.0.0.1:'+server.address().port,browser=await chromium.launch();
+const origin='http://127.0.0.1:37192',browser=await chromium.launch();
 const labels=['Paid into the bank (Primefield Account)','Sales and Procurement','Cash held by the farm supervisor'];
 try {
   for(const width of [375,1440]){
@@ -68,6 +63,13 @@ try {
       return {requested,release(){heldRoster=null;release();}};
     }
     page.on('pageerror',error=>errors.push(error.message));
+    // Serve the isolated fixture from memory. No local server or production access.
+    await page.route('**/*',route=>{
+      const url=new URL(route.request().url());
+      if(url.origin!==origin)return route.abort();
+      if(url.pathname==='/bundle.js')return route.fulfill({contentType:'text/javascript',body:bundle.outputFiles[0].text});
+      return route.fulfill({contentType:'text/html',body:'<meta name="viewport" content="width=device-width,initial-scale=1"><main id="root"></main><script src="/bundle.js"></script>'});
+    });
     await page.route('**/api/**',async route=>{
       const request=route.request(),url=new URL(request.url()),date=url.searchParams.get('to');
       if(url.pathname==='/api/operations/funds'){
@@ -81,6 +83,10 @@ try {
         return route.fulfill({json:{business:'farm',from:date,to:date,periodId:null,accounts:[],sources:[],
           manager_receivers:[{period_id:current,name:'Current supervisor'}],ceo_receivers:[{id:owner,name:'Temporary CEO Test'},{id:customer,name:'CEO'}],
           farm_supervisor_receivers:supervisors}});
+      }
+      if(url.pathname==='/api/farm/livestock/reclassify'){
+        if(request.method()==='POST'){corrections.push(request.postDataJSON());return route.fulfill({json:{data:{id:current}}});}
+        return route.fulfill({json:{data:[{id:earlier,date:day,product:'goat',quantity:1,reason:'1 ram sold'}]}});
       }
       if(url.pathname==='/api/farm/credit')return route.fulfill({json:credit});
       if(url.pathname==='/api/farm/batch-records')return route.fulfill({json:{batches:[],records:[]}});
@@ -283,7 +289,51 @@ try {
     assert.equal(sales[2].payment_date,day);
     assert.deepEqual(sales[2].cash_receiver,{type:'farm_supervisor',period_id:current});
     assert.ok(dateReads.includes(day)&&dateReads.includes('2026-11-01'));
+    await page.goto(origin+'/species?mode=all');
+    await page.getByText('Correct goats and sheep / rams').click();
+    await page.getByLabel('Move animals').selectOption('goat');
+    await page.getByLabel('Number to move').fill('1');
+    await expect(page.getByText(/Total stays 7/)).toBeVisible();
+    await expect(page.getByRole('button',{name:'Confirm both counts'})).toBeDisabled();
+    await page.getByLabel('Why is the count changing?').fill('Pen checked');
+    await page.getByRole('button',{name:'Confirm both counts'}).click();
+    await page.waitForFunction(()=>window.speciesSaved);
+    const correction=corrections.at(-1);
+    assert.deepEqual([correction.from,correction.quantity,correction.expected_goat,correction.expected_ram],['goat',1,7,0]);
+    assert.equal(sales.length,3);
+    await page.goto(origin+'/sale?mode=all&product=ram');
+    const input=page.getByLabel('Which stock should this sale use?');
+    await expect(input).toHaveValue('choose');
+    await input.selectOption(earlier);
+    await expect(page.getByText(/Stock stays unchanged/)).toBeVisible();
+    await expect(page.getByLabel('Named batch')).toHaveCount(0);
+    await expect(saleDate).toHaveValue('');
+    await saleDate.fill('2026-11-08');
+    await page.getByLabel('No. of Sheep').fill('1');
+    await page.getByLabel('Price per Sheep').fill('100');
+    await page.getByRole('combobox',{name:/Customer/}).selectOption(customer);
+    await recipient.selectOption({label:labels[0]});
+    await saveSale.click();
+    await expect(page.getByRole('button',{name:'Confirm Save',exact:true})).toHaveCount(0);
+    const confirm=page.getByRole('checkbox',{name:/I checked the sale/});
+    await confirm.check();
+    await paymentDate.fill(day);
+    await expect(confirm).not.toBeChecked();
+    await confirm.check();
+    await postSale();
+    assert.equal(sales.length,4);
+    assert.equal(sales[3].previous_removal_id,earlier);
+    assert.equal(sales[3].previous_sale_confirmed,true);
+    assert.equal(sales[3].amount_received,'100.00');
+    assert.equal(sales[3].payment_date,day);
+    assert.equal(sales[3].date,'2026-11-08');
+    assert.equal(sales[3].stock_group_id,undefined);
+    await page.goto(origin+'/sale?mode=manager&product=ram');
+    await expect(input).toHaveCount(0);
+    await expect(page.getByText(/ask the MD\/Owner to match/i)).toBeVisible();
+    await expect(page.getByLabel('Named batch')).toBeVisible();
+    await expect(page.getByText(/assign it in Manage Accounts/)).toBeVisible();
     assert.deepEqual(errors,[]);await page.close();
     console.log('PASS farm recipient choices, submissions, dated supervisor selection and corrections at '+width+'px');
   }
-}finally{await browser.close();await new Promise(resolve=>server.close(resolve));}
+}finally{await browser.close();}
